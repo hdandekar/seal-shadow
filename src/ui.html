@@ -1,0 +1,2129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>seal-shadow</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-2: #f0f3f6;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #59636e;
+      --accent: #0969da;
+      --accent-fg: #ffffff;
+      --accent-soft: rgba(9, 105, 218, 0.1);
+      --ok: #1a7f37;
+      --ok-soft: rgba(26, 127, 55, 0.12);
+      --warn: #9a6700;
+      --warn-soft: rgba(154, 103, 0, 0.12);
+      --danger: #cf222e;
+      --danger-soft: rgba(207, 34, 46, 0.12);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      --radius: 8px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #161b22;
+        --surface-2: #21262d;
+        --border: #30363d;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --accent: #4493f8;
+        --accent-fg: #0d1117;
+        --accent-soft: rgba(68, 147, 248, 0.15);
+        --ok: #3fb950;
+        --ok-soft: rgba(63, 185, 80, 0.15);
+        --warn: #d29922;
+        --warn-soft: rgba(210, 153, 34, 0.16);
+        --danger: #f85149;
+        --danger-soft: rgba(248, 81, 49, 0.16);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 var(--sans);
+    }
+    .wrap { width: 100%; max-width: 1680px; margin: 0 auto; padding: 1.25rem 2rem; }
+    .hidden { display: none !important; }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.85rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 1rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 1.1rem; }
+    .status-group { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+      color: var(--text);
+    }
+    button.pill { cursor: pointer; }
+    button.pill:hover { filter: brightness(0.95); }
+    .pill.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+    .pill.accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+    .pill.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+    .pill.danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 0.45rem 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn:hover { background: var(--surface-2); color: var(--text); }
+    .tab-btn.active { background: var(--surface); color: var(--text); border-color: var(--border); }
+
+    /* Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    .step-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.75rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .step-box.done { border-color: var(--ok); }
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .step-box.done .step-num { background: var(--ok); color: #fff; border-color: transparent; }
+
+    /* Layout */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.2rem;
+      margin-bottom: 1rem;
+    }
+    .card h2 { margin: 0 0 0.35rem; font-size: 1rem; }
+    .split { display: grid; grid-template-columns: minmax(340px, 34%) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem; }
+    .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+
+    /* Form elements */
+    label { display: block; margin: 0.75rem 0 0.25rem; font-weight: 600; font-size: 0.85rem; }
+    input, textarea {
+      width: 100%;
+      padding: 0.5rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+    }
+    textarea { min-height: 4.5rem; font-family: var(--mono); font-size: 0.82rem; }
+    .mono { font-family: var(--mono); font-size: 0.83rem; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+
+    button {
+      font: inherit;
+      font-weight: 600;
+      padding: 0.48rem 0.85rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(0.96); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+    button.danger { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+    button.sm { padding: 0.28rem 0.6rem; font-size: 0.8rem; }
+    .btn-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.85rem; align-items: center; }
+
+    .file-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.44rem 0.75rem;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--surface-2);
+    }
+    .file-btn input { display: none; }
+
+    /* Template list */
+    .tpl-row { display: flex; gap: 0.4rem; align-items: stretch; margin-bottom: 0.45rem; }
+    .tpl-item {
+      flex: 1;
+      text-align: left;
+      padding: 0.55rem 0.7rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      cursor: pointer;
+    }
+    .tpl-item.active { border-color: var(--accent); background: var(--accent-soft); }
+    .tpl-name { font-weight: 600; font-size: 0.86rem; }
+    .tpl-url { font-size: 0.76rem; color: var(--muted); font-family: var(--mono); }
+
+    pre.codebox {
+      margin: 0.45rem 0 0;
+      padding: 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 0.55rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; }
+    tr.active-row { background: var(--accent-soft); }
+    .row-link {
+      background: none;
+      border: none;
+      padding: 0;
+      text-align: left;
+      color: var(--text);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .row-link:hover { color: var(--accent); text-decoration: underline; }
+
+    .header-row {
+      display: grid;
+      grid-template-columns: minmax(140px, 1fr) minmax(0, 1.6fr) auto auto;
+      gap: 0.45rem;
+      align-items: center;
+      margin-bottom: 0.45rem;
+    }
+    .header-row input { min-width: 0; }
+
+    .token-output-table input.mono { width: 100%; padding: 0.35rem 0.5rem; font-size: 0.8rem; }
+
+    .notice {
+      padding: 0.65rem 0.85rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.85rem;
+      margin-bottom: 0.85rem;
+    }
+    .notice.warn { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+
+    .banner {
+      padding: 0.6rem 0.85rem;
+      border-radius: 6px;
+      margin-bottom: 1rem;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 500;
+    }
+    .banner.ok { background: var(--ok-soft); color: var(--ok); }
+    .banner.err { background: var(--danger-soft); color: var(--danger); }
+
+    /* Unified Token Inspector Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.38);
+      z-index: 40;
+    }
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      height: 100vh;
+      width: min(720px, 96vw);
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      box-shadow: -8px 0 32px rgba(0, 0, 0, 0.22);
+    }
+    .drawer-head {
+      padding: 1rem 1.25rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .drawer-tabs {
+      display: flex;
+      gap: 0.4rem;
+      padding: 0.6rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .drawer-body {
+      padding: 1.1rem 1.25rem;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .auth-box { max-width: 460px; margin: 4rem auto; }
+    @media (max-width: 980px) {
+      .wrap { padding: 1rem; }
+      .split, .grid-2, .grid-3, .stepper { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <!-- Sign-in Gate -->
+  <div id="auth-gate" class="card auth-box">
+    <h2>seal-shadow</h2>
+    <p class="muted">Enter the admin bearer token (<span class="mono">SEAL_SHADOW_ADMIN_TOKEN</span>) to unlock the console.</p>
+    <form id="login-form">
+      <label for="admin-token">Admin token</label>
+      <div class="row" style="flex-wrap: nowrap;">
+        <input id="admin-token" type="password" autocomplete="off" placeholder="32+ character bearer token" required>
+        <button type="button" class="sm" id="toggle-admin-vis">Show</button>
+      </div>
+      <div class="btn-row">
+        <button type="submit" class="primary">Unlock</button>
+      </div>
+    </form>
+    <p id="auth-error" class="muted" style="color: var(--danger); margin-top: 0.65rem;"></p>
+  </div>
+
+  <!-- Workspace -->
+  <div id="workspace" class="hidden">
+    <header class="topbar">
+      <div class="brand">
+        <h1>seal-shadow</h1>
+        <span id="store-pill" class="pill">Store</span>
+        <button type="button" id="prefix-pill" class="pill mono" title="Click to configure token prefix">Prefix: shd_v1_</button>
+      </div>
+      <div class="status-group">
+        <button type="button" id="key-pill" class="pill" title="Click to manage key in Setup">Key: not set</button>
+        <button type="button" id="proxy-pill" class="pill" title="Click to manage proxy in Setup">Proxy: stopped</button>
+        <button type="button" class="sm" id="sign-out">Sign out</button>
+      </div>
+    </header>
+
+    <div id="banner" class="banner hidden" role="alert"></div>
+
+    <!-- Nav: Create Token, Tokens & Usage stay hidden until a key is set up -->
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="setup">Setup</button>
+      <button type="button" class="tab-btn hidden" data-tab="create">Create Token</button>
+      <button type="button" class="tab-btn hidden" data-tab="tokens">Tokens</button>
+      <button type="button" class="tab-btn hidden" data-tab="usage">Usage</button>
+      <button type="button" class="tab-btn" data-tab="help">Help</button>
+    </nav>
+
+    <!-- 1. SETUP -->
+    <section id="tab-setup" class="tab-panel">
+      <div class="stepper">
+        <div id="step-key-box" class="step-box">
+          <div class="row" style="flex-wrap: nowrap;">
+            <span class="step-num" id="step-key-num">1</span>
+            <div>
+              <div><strong>Encryption Key</strong></div>
+              <div class="muted" id="step-key-sub">Create or load a keypair</div>
+            </div>
+          </div>
+          <span class="pill" id="step-key-badge">Pending</span>
+        </div>
+        <div id="step-proxy-box" class="step-box">
+          <div class="row" style="flex-wrap: nowrap;">
+            <span class="step-num" id="step-proxy-num">2</span>
+            <div>
+              <div><strong>Local Proxy</strong></div>
+              <div class="muted" id="step-proxy-sub">Decrypts incoming tokens</div>
+            </div>
+          </div>
+          <span class="pill" id="step-proxy-badge">Stopped</span>
+        </div>
+        <div id="step-tokens-box" class="step-box">
+          <div class="row" style="flex-wrap: nowrap;">
+            <span class="step-num" id="step-tokens-num">3</span>
+            <div>
+              <div><strong>Issue Tokens</strong></div>
+              <div class="muted" id="step-tokens-sub">Create pseudo tokens for devs</div>
+            </div>
+          </div>
+          <button type="button" class="sm primary hidden" id="go-create-btn">Create token &rarr;</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Encryption key</h2>
+          <p class="muted">Create a keypair (starts the proxy immediately) or load an existing <span class="mono">.key</span> / <span class="mono">.pub</span> file.</p>
+
+          <div id="key-empty">
+            <div class="btn-row">
+              <button type="button" class="primary" id="create-key-btn">Create new key &amp; start proxy</button>
+              <label class="file-btn">
+                Load .pub / .key file
+                <input type="file" id="load-key-file" accept=".pub,.key,.txt">
+              </label>
+              <button type="button" id="toggle-paste-key-btn">Paste key</button>
+            </div>
+            <div id="paste-key-box" class="hidden" style="margin-top: 0.75rem;">
+              <label for="paste-key-input">Paste <span class="mono">shd_pub_...</span> or <span class="mono">shd_priv_...</span></label>
+              <div class="row" style="flex-wrap: nowrap;">
+                <input id="paste-key-input" type="password" class="mono" placeholder="shd_pub_... or shd_priv_...">
+                <button type="button" class="primary" id="submit-paste-key-btn">Load</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="key-ready" class="hidden">
+            <p class="muted">Public key (<span id="key-fp" class="mono"></span>):</p>
+            <pre id="key-pub-preview" class="codebox"></pre>
+            <div id="need-priv-notice" class="notice warn hidden" style="margin-top: 0.75rem;">
+              Proxy needs your <span class="mono">.key</span> private key to start forwarding requests.
+              <div class="btn-row" style="margin-top: 0.5rem;">
+                <button type="button" class="sm primary hidden" id="start-mem-priv-btn">Start proxy now</button>
+                <label class="file-btn" style="padding: 0.28rem 0.6rem; font-size: 0.8rem;">
+                  Upload .key &amp; start proxy
+                  <input type="file" id="load-priv-only-file" accept=".key,.txt">
+                </label>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="sm" id="copy-pub-btn">Copy .pub</button>
+              <button type="button" class="sm danger" id="reset-key-btn">Clear key</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Token prefix &amp; Proxy endpoint</h2>
+          <p class="muted">Optional 3-character tag so the proxy only unseals tokens matching your environment (e.g. <span class="mono">shd_apl_...</span>).</p>
+
+          <label for="token-tag">3-character token tag (optional)</label>
+          <div class="row">
+            <input id="token-tag" class="mono" maxlength="3" style="width: 110px;" placeholder="apl">
+            <button type="button" class="sm primary" id="apply-prefix-btn">Apply</button>
+            <button type="button" class="sm" id="reset-prefix-btn">Reset (v1)</button>
+            <span class="muted">Active: <code id="token-pattern-preview" class="mono">shd_v1_...</code></span>
+          </div>
+          <p id="prefix-hint" class="muted" style="margin: 0.35rem 0 0; font-size: 0.8rem;">Leave blank for default <span class="mono">shd_v1_</span>, or enter 3 letters/digits and click Apply.</p>
+
+          <hr style="border: 0; border-top: 1px solid var(--border); margin: 1rem 0;">
+
+          <div class="row" style="justify-content: space-between;">
+            <div>
+              <strong>Local proxy URL</strong>
+              <div class="mono" id="proxy-url-heading">http://127.0.0.1:8081</div>
+            </div>
+            <button type="button" class="sm" id="copy-proxy-url-btn">Copy URL</button>
+          </div>
+          <p style="margin-top: 0.65rem;">Status: <strong id="proxy-status-text">Stopped</strong></p>
+          <div class="btn-row">
+            <button type="button" class="primary" id="toggle-proxy-btn" disabled>Start proxy</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. CREATE TOKEN (Templates sit right alongside token creation) -->
+    <section id="tab-create" class="tab-panel hidden">
+      <div id="create-proxy-warn" class="notice warn hidden">
+        Proxy is currently stopped. You can still issue pseudo tokens now, then <a href="#" id="create-jump-setup" style="color: inherit; font-weight: 700;">start the proxy in Setup</a> before testing or sending traffic.
+      </div>
+      <div class="split">
+        <!-- Left: Templates -->
+        <div class="card">
+          <div class="row" style="justify-content: space-between;">
+            <h2 id="tpl-panel-title">Templates</h2>
+            <button type="button" class="sm" id="toggle-new-tpl">+ New template</button>
+          </div>
+          <div id="tpl-browse-box">
+            <p class="muted">Pick a service preset to pre-fill URL and headers.</p>
+            <div id="tpl-list"></div>
+          </div>
+
+          <div id="new-tpl-box" class="hidden" style="margin-top: 0.65rem;">
+            <p class="muted">Define a reusable service template with one or more headers.</p>
+            <label for="new-tpl-name">Template name</label>
+            <input id="new-tpl-name" placeholder="e.g. GitHub Enterprise">
+            <label for="new-tpl-url">Base URL</label>
+            <input id="new-tpl-url" placeholder="https://api.github.com">
+            <div class="row" style="justify-content: space-between; margin-top: 0.75rem;">
+              <label style="margin: 0;">Headers</label>
+              <button type="button" class="sm" id="add-tpl-header-btn">+ Add header</button>
+            </div>
+            <div id="new-tpl-headers" style="margin-top: 0.4rem;"></div>
+            <div class="btn-row">
+              <button type="button" class="primary" id="save-tpl-btn">Save template</button>
+              <button type="button" id="cancel-tpl-btn">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Seal real API headers -> Pseudo token -->
+        <div class="card">
+          <h2>Create pseudo token</h2>
+          <p class="muted">Enter the exact header secret/value sent upstream. Paste <span class="mono">Bearer ghp_...</span> if your app passes <span class="mono">Authorization: shd_...</span>, or only <span class="mono">ghp_...</span> if your app already adds <span class="mono">Bearer </span>.</p>
+
+          <div class="grid-3">
+            <div>
+              <label for="service-url">Service URL</label>
+              <input id="service-url" type="url" placeholder="https://api.github.com">
+            </div>
+            <div>
+              <label for="token-label">Token label</label>
+              <input id="token-label" placeholder="e.g. github-enterprise-dev">
+            </div>
+            <div>
+              <label for="issued-to">Issued to (comma-separated)</label>
+              <input id="issued-to" placeholder="e.g. alice@co.com, bob@co.com">
+            </div>
+          </div>
+
+          <div class="row" style="justify-content: space-between; margin-top: 0.9rem;">
+            <label style="margin: 0;">Headers injected by proxy</label>
+            <button type="button" class="sm" id="add-create-header-btn">+ Add header</button>
+          </div>
+          <div id="create-headers-list" style="margin-top: 0.45rem;"></div>
+
+          <div class="btn-row">
+            <button type="button" class="primary" id="generate-token-btn">Generate pseudo token</button>
+            <button type="button" id="reset-create-form-btn">Reset form</button>
+          </div>
+
+          <div id="token-output" class="hidden" style="margin-top: 1.15rem; border-top: 1px solid var(--border); padding-top: 0.9rem;">
+            <div class="row" style="justify-content: space-between; margin-bottom: 0.45rem;">
+              <strong>Pseudo tokens ready</strong>
+              <div class="row">
+                <button type="button" class="sm primary" id="copy-all-tokens-btn">Copy all (.env)</button>
+                <button type="button" class="sm" id="copy-create-curl-btn">Copy curl</button>
+                <button type="button" class="sm" id="test-created-token-btn">Test in proxy &rarr;</button>
+                <button type="button" class="sm" id="clear-create-output-btn">New token</button>
+              </div>
+            </div>
+            <div id="pseudo-tokens-list"></div>
+            <div style="margin-top: 0.9rem;">
+              <strong>Use this in your app</strong>
+              <pre id="usage-example-box" class="codebox"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. TOKENS (List + Slide-over Inspector Drawer) -->
+    <section id="tab-tokens" class="tab-panel hidden">
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 0.75rem;">
+          <div>
+            <h2>Issued tokens</h2>
+            <p class="muted" style="margin: 0;">Click any token or action to copy/share with teammates, test upstream traffic, edit/rotate, or revoke.</p>
+          </div>
+          <div class="row">
+            <input id="tokens-search" style="width: 240px;" placeholder="Filter by label, user, or URL...">
+            <span id="total-requests-pill" class="pill">0 total requests</span>
+            <button type="button" class="sm primary" id="tokens-new-btn">+ New token</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Label / ID</th>
+                <th>Service URL</th>
+                <th>Issued To</th>
+                <th>Headers</th>
+                <th>Requests</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tokens-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. USAGE (Daily stats & reconciliation) -->
+    <section id="tab-usage" class="tab-panel hidden">
+      <div class="grid-3" style="margin-bottom: 1rem;">
+        <div class="card" style="margin-bottom: 0;">
+          <div class="muted">Today's requests</div>
+          <div id="stat-today-reqs" style="font-size: 1.6rem; font-weight: 700; margin-top: 0.25rem;">0</div>
+        </div>
+        <div class="card" style="margin-bottom: 0;">
+          <div class="muted">All-time requests</div>
+          <div id="stat-total-reqs" style="font-size: 1.6rem; font-weight: 700; margin-top: 0.25rem;">0</div>
+        </div>
+        <div class="card" style="margin-bottom: 0;">
+          <div class="muted">Blocked / errors today</div>
+          <div id="stat-today-errors" style="font-size: 1.6rem; font-weight: 700; margin-top: 0.25rem;">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 0.75rem;">
+          <div>
+            <h2>Daily usage stats</h2>
+            <p class="muted" style="margin: 0;">Daily aggregated request counts per token (backed by SQLite daily reconciliation).</p>
+          </div>
+          <div class="row">
+            <input id="usage-search" style="width: 240px;" placeholder="Filter by date, label, user, or URL...">
+            <button type="button" class="sm primary" id="reconcile-usage-btn">Run daily reconciliation</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Token Label / ID</th>
+                <th>Service URL</th>
+                <th>Issued To</th>
+                <th>Requests</th>
+                <th>Blocked / Errors</th>
+              </tr>
+            </thead>
+            <tbody id="usage-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. HELP -->
+    <section id="tab-help" class="tab-panel hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h2>How it works</h2>
+          <ol style="padding-left: 1.2rem;">
+            <li><strong>Setup:</strong> Optional 3-character prefix + click <strong>Create new key &amp; start proxy</strong> (or load your <span class="mono">.key</span>).</li>
+            <li><strong>Create Token:</strong> Pick a template (or custom URL), enter header secret values, and generate <span class="mono">shd_...</span> pseudo tokens.</li>
+            <li><strong>Share &amp; Run:</strong> Point apps at the Proxy URL (<span id="help-relay-inline" class="mono">-</span>) and pass the pseudo token in your app's normal header.</li>
+            <li><strong>Test, Rotate, Revoke:</strong> Open any token in <strong>Tokens</strong> to share with another team member, test real upstream calls, rotate keys, or revoke instantly.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h2>Two URLs &amp; encrypted persistence</h2>
+          <p><strong>Admin UI:</strong> <span id="help-ui-url" class="mono">-</span> — For admins/leads to configure keys, issue, share, test, or revoke tokens.</p>
+          <p><strong>Proxy URL:</strong> <span id="help-relay-url" class="mono">-</span> — The URL dev/test apps call with <span class="mono">shd_...</span> pseudo tokens.</p>
+          <p class="muted"><strong>Persistence:</strong> Run with <span class="mono">MY_OWN_KEY="..." seal-shadow run --key-env MY_OWN_KEY</span> so SQLite state, proxy keypair, and shareable pseudo tokens persist encrypted across restarts.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Unified Token Inspector Drawer -->
+<div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+<aside id="token-drawer" class="drawer hidden" aria-label="Token inspector">
+  <div class="drawer-head">
+    <div>
+      <div class="row" style="gap: 0.45rem;">
+        <h2 id="drawer-title" style="margin: 0; font-size: 1.05rem;">Token</h2>
+        <span id="drawer-short-id" class="mono muted"></span>
+        <span id="drawer-status-pill" class="pill ok">Active</span>
+      </div>
+      <div id="drawer-url" class="mono muted" style="margin-top: 0.2rem; word-break: break-all;"></div>
+    </div>
+    <button type="button" class="sm" id="close-drawer-btn" title="Close (Esc)">&times; Close</button>
+  </div>
+  <nav class="drawer-tabs">
+    <button type="button" class="tab-btn active" data-drawer-tab="share">Copy / Share</button>
+    <button type="button" class="tab-btn" data-drawer-tab="test">Test Upstream</button>
+    <button type="button" class="tab-btn" data-drawer-tab="edit">Edit / Rotate</button>
+  </nav>
+  <div class="drawer-body">
+    <!-- Sub-tab: Share -->
+    <div id="drawer-panel-share">
+      <div class="row" style="justify-content: space-between; margin-bottom: 0.5rem;">
+        <strong>Pseudo tokens for developers / testers</strong>
+        <div class="row">
+          <button type="button" class="sm primary" id="copy-share-env-btn">Copy all (.env)</button>
+          <button type="button" class="sm" id="copy-share-curl-btn">Copy curl</button>
+        </div>
+      </div>
+      <div id="share-unavailable" class="notice hidden">
+        <div>Pseudo tokens from an earlier unencrypted session aren't cached on disk, or this grant was revoked.</div>
+        <div class="btn-row" style="margin-top: 0.5rem;">
+          <button type="button" class="sm primary" id="share-jump-rotate-btn">Rotate to mint new tokens &rarr;</button>
+        </div>
+      </div>
+      <div id="share-available">
+        <div id="share-tokens-list"></div>
+        <div style="margin-top: 0.85rem;">
+          <strong>Use this in your app</strong>
+          <pre id="share-curl-box" class="codebox"></pre>
+        </div>
+      </div>
+      <div class="row" style="margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 0.85rem; align-items: end;">
+        <div style="flex: 1; min-width: 240px;">
+          <label for="share-users" style="margin-top: 0;">Issued to (add team members, comma-separated)</label>
+          <input id="share-users" placeholder="e.g. alice@co.com, bob@co.com">
+        </div>
+        <button type="button" id="save-share-users-btn">Update Issued to</button>
+      </div>
+    </div>
+
+    <!-- Sub-tab: Test -->
+    <div id="drawer-panel-test" class="hidden">
+      <div id="test-proxy-stopped-warn" class="notice warn hidden">
+        Proxy is currently stopped — requests won't be forwarded until it's started.
+        <div class="btn-row" style="margin-top: 0.45rem;">
+          <button type="button" class="sm primary hidden" id="test-start-proxy-btn">Start proxy now</button>
+          <button type="button" class="sm" id="test-jump-setup-btn">Open Setup</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="test-method" style="margin-top: 0;">Method</label>
+          <input id="test-method" class="mono" value="GET">
+        </div>
+        <div>
+          <label for="test-path" style="margin-top: 0;">Endpoint path</label>
+          <input id="test-path" class="mono" value="/">
+        </div>
+      </div>
+      <label for="test-header-lines">Headers sent by Dev App (one per line)</label>
+      <textarea id="test-header-lines" class="mono" placeholder="Authorization: shd_..."></textarea>
+      <div class="btn-row">
+        <button type="button" class="primary" id="run-token-test-btn">Send test &amp; inspect upstream</button>
+      </div>
+      <div id="token-test-output" class="hidden" style="margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 0.85rem;">
+        <div>
+          <strong>1. Dev App sends to proxy</strong>
+          <pre id="test-preview-in" class="codebox"></pre>
+        </div>
+        <div style="margin-top: 0.75rem;">
+          <div class="row" style="justify-content: space-between;">
+            <strong>2. Proxy sends upstream (real)</strong>
+            <button type="button" class="sm" id="toggle-test-reveal">Reveal secret</button>
+          </div>
+          <pre id="test-preview-out" class="codebox"></pre>
+        </div>
+        <div style="margin-top: 0.75rem;">
+          <div class="row" style="gap: 0.5rem;">
+            <strong>3. Upstream response</strong>
+            <span id="test-status-pill" class="pill"></span>
+            <span id="test-latency-pill" class="pill mono"></span>
+            <span id="test-error-pill" class="pill danger hidden"></span>
+          </div>
+          <pre id="test-preview-resp" class="codebox"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sub-tab: Edit / Rotate -->
+    <div id="drawer-panel-edit" class="hidden">
+      <div class="grid-2">
+        <div>
+          <label for="edit-url" style="margin-top: 0;">Service URL</label>
+          <input id="edit-url" type="url">
+        </div>
+        <div>
+          <label for="edit-label" style="margin-top: 0;">Token label</label>
+          <input id="edit-label">
+        </div>
+      </div>
+      <label for="edit-users">Issued to (comma-separated)</label>
+      <input id="edit-users">
+
+      <div class="row" style="justify-content: space-between; margin-top: 0.9rem;">
+        <label style="margin: 0;">Headers injected by proxy (blank keeps existing secret if cached/encrypted)</label>
+        <button type="button" class="sm" id="add-edit-header-btn">+ Add header</button>
+      </div>
+      <div id="edit-headers-list" style="margin-top: 0.45rem;"></div>
+
+      <label style="display: inline-flex; align-items: center; gap: 0.45rem; font-weight: 500; margin-top: 0.65rem; cursor: pointer;">
+        <input type="checkbox" id="edit-revoke-old" checked style="width: auto;">
+        Revoke previous pseudo tokens after rotation
+      </label>
+
+      <div class="btn-row">
+        <button type="button" id="save-meta-btn">Save metadata</button>
+        <button type="button" class="primary" id="rotate-token-btn">Generate new pseudo token(s) (Rotate)</button>
+      </div>
+
+      <div id="rotated-output" class="hidden" style="margin-top: 0.95rem; border-top: 1px solid var(--border); padding-top: 0.85rem;">
+        <div class="row" style="justify-content: space-between; margin-bottom: 0.45rem;">
+          <strong>Rotated pseudo tokens ready</strong>
+          <div class="row">
+            <button type="button" class="sm primary" id="copy-rotated-btn">Copy all (.env)</button>
+            <button type="button" class="sm" id="test-rotated-btn">Test now &rarr;</button>
+          </div>
+        </div>
+        <div id="rotated-tokens-list"></div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<script>
+  const state = {
+    adminToken: "",
+    overview: null,
+    sessionPrivateKey: null,
+    activeTab: "setup",
+    selectedTplId: "builtin-github-enterprise",
+    createHeaders: [],
+    editHeaders: [],
+    newTplHeaders: [{ name: "Authorization", placeholder: "e.g. Bearer ghp_..." }],
+    sessionTokensByGrant: {},
+    lastGeneratedGrantId: null,
+    lastGeneratedBatch: [],
+    lastRotatedBatch: [],
+    lastSharedBatch: [],
+    inspectingGrantId: null,
+    drawerTab: "share",
+    revealTestSecret: false,
+    prefixDirty: false,
+    prefixAutoSaveTimer: null,
+    pollTimer: null,
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function esc(v) {
+    return String(v ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function showBanner(msg, kind = "") {
+    const el = $("banner");
+    el.textContent = msg || "";
+    el.className = `banner ${kind}`;
+    if (!msg) el.classList.add("hidden");
+  }
+
+  function computeRelayHost(relayListen) {
+    if (!relayListen) return "127.0.0.1:8081";
+    const browserHost = window.location.hostname || "127.0.0.1";
+    const formattedHost = browserHost.includes(":") && !browserHost.startsWith("[") ? `[${browserHost}]` : browserHost;
+    return relayListen
+      .replace(/^0\.0\.0\.0:/, `${formattedHost}:`)
+      .replace(/^\[::\]:/, `${formattedHost}:`);
+  }
+
+  function computeRelayLocalBase(relayListen) {
+    if (!relayListen) return "http://127.0.0.1:8081";
+    const hostPort = relayListen
+      .replace(/^0\.0\.0\.0:/, "127.0.0.1:")
+      .replace(/^\[::\]:/, "[::1]:");
+    return `http://${hostPort}`;
+  }
+
+  async function api(path, options = {}) {
+    const headers = {
+      Authorization: `Bearer ${state.adminToken}`,
+      ...(options.headers || {}),
+    };
+    const opts = { method: options.method || "GET", headers };
+    if (options.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(options.body);
+    }
+    const resp = await fetch(`/api/${path}`, opts);
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const err = new Error(data.error || `Request failed (${resp.status})`);
+      err.status = resp.status;
+      throw err;
+    }
+    return data;
+  }
+
+  async function runAction(fn) {
+    try {
+      showBanner("");
+      await fn();
+    } catch (err) {
+      if (err.status === 401) {
+        signOut("Session unauthorized or admin token rejected.");
+        return;
+      }
+      showBanner(err.message, "err");
+    }
+  }
+
+  function signOut(reason = "") {
+    state.adminToken = "";
+    state.overview = null;
+    state.sessionPrivateKey = null;
+    state.sessionTokensByGrant = {};
+    state.prefixDirty = false;
+    closeDrawer();
+    if (state.pollTimer) {
+      clearInterval(state.pollTimer);
+      state.pollTimer = null;
+    }
+    $("admin-token").value = "";
+    $("workspace").classList.add("hidden");
+    $("auth-gate").classList.remove("hidden");
+    $("auth-error").textContent = reason;
+  }
+
+  function clearCreateOutput() {
+    $("token-output").classList.add("hidden");
+    $("pseudo-tokens-list").innerHTML = "";
+    $("usage-example-box").textContent = "";
+    state.lastGeneratedBatch = [];
+    state.lastGeneratedGrantId = null;
+  }
+
+  function switchTab(tab) {
+    if (state.activeTab === "create" && tab !== "create") {
+      clearCreateOutput();
+    }
+    if (tab !== "tokens") {
+      closeDrawer();
+    }
+    state.activeTab = tab;
+    document.querySelectorAll(".tab-btn[data-tab]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === tab);
+    });
+    document.querySelectorAll(".tab-panel").forEach((p) => {
+      p.classList.toggle("hidden", p.id !== `tab-${tab}`);
+    });
+  }
+
+  function activePublicKey() {
+    const data = state.overview || {};
+    const relay = data.relay || {};
+    const keys = (data.store && data.store.public_keys) || [];
+    return relay.public_key || (keys[0] && keys[0].public_key) || "";
+  }
+
+  function activeKeyFingerprint() {
+    const data = state.overview || {};
+    const relay = data.relay || {};
+    const keys = (data.store && data.store.public_keys) || [];
+    return relay.fingerprint || (keys[0] && keys[0].fingerprint) || "";
+  }
+
+  function hasKeyReady() {
+    return Boolean(activePublicKey());
+  }
+
+  function currentPrefix() {
+    const data = state.overview || {};
+    return data.token_prefix || "shd_v1_";
+  }
+
+  function combinedGrants() {
+    const store = (state.overview && state.overview.store) || {};
+    const grants = store.grants || [];
+    const issuedTokens = store.issued_tokens || [];
+    const grantTokenIds = new Set();
+    grants.forEach((g) => (g.headers || []).forEach((h) => grantTokenIds.add(h.token_id)));
+    const combined = [...grants];
+    issuedTokens.forEach((t) => {
+      if (!grantTokenIds.has(t.token_id) && !t.grant_id) {
+        combined.push({
+          grant_id: t.token_id,
+          short_id: t.short_id,
+          label: t.label,
+          issued_to: t.issued_to ? t.issued_to.split(",").map((u) => u.trim()).filter(Boolean) : [],
+          upstream_url: t.upstream_url,
+          headers: [{ name: t.header_name || "Authorization", token_id: t.token_id, short_id: t.short_id }],
+          revoked_at: t.revoked_at,
+          requests: 0,
+          today_requests: 0,
+        });
+      }
+    });
+    return combined;
+  }
+
+  async function refreshOverview() {
+    state.overview = await api("overview");
+    render();
+  }
+
+  function render() {
+    const data = state.overview;
+    if (!data) return;
+    const relay = data.relay || {};
+    const store = data.store || {};
+    const relayHost = computeRelayHost(data.relay_listen);
+    const pub = activePublicKey();
+    const fp = activeKeyFingerprint();
+    const hasKey = Boolean(pub);
+    const proxyRunning = relay.status === "unlocked";
+    const prefix = data.token_prefix || "shd_v1_";
+    const grants = combinedGrants();
+    const activeCount = grants.filter((g) => !g.revoked_at).length;
+
+    // Pills
+    const storePill = $("store-pill");
+    if (store.encrypted_persistence) {
+      storePill.textContent = "Encrypted SQLite";
+      storePill.className = "pill accent";
+    } else if (store.persistence_enabled) {
+      storePill.textContent = "SQLite DB";
+      storePill.className = "pill accent";
+    } else {
+      storePill.textContent = "Ephemeral";
+      storePill.className = "pill";
+    }
+    storePill.title = store.data_path || "In-memory only";
+
+    $("prefix-pill").textContent = `Prefix: ${prefix}`;
+    $("prefix-pill").className = `pill mono ${store.token_tag ? "accent" : ""}`;
+
+    const tagInput = $("token-tag");
+    if (!state.prefixDirty && document.activeElement !== tagInput) {
+      tagInput.value = store.token_tag || "";
+    }
+    updatePrefixPreview();
+
+    $("key-pill").textContent = hasKey ? `Key: ready (${fp})` : "Key: not set";
+    $("key-pill").className = `pill ${hasKey ? "ok" : ""}`;
+    $("proxy-pill").textContent = proxyRunning ? `Proxy: running (${relayHost})` : "Proxy: stopped";
+    $("proxy-pill").className = `pill ${proxyRunning ? "ok" : "warn"}`;
+
+    // Setup stepper
+    $("step-key-box").classList.toggle("done", hasKey);
+    $("step-key-badge").textContent = hasKey ? "Ready" : "Pending";
+    $("step-key-badge").className = `pill ${hasKey ? "ok" : ""}`;
+    $("step-key-sub").textContent = hasKey ? `Fingerprint ${fp}` : "Create or load a keypair";
+
+    $("step-proxy-box").classList.toggle("done", proxyRunning);
+    $("step-proxy-badge").textContent = proxyRunning ? "Running" : "Stopped";
+    $("step-proxy-badge").className = `pill ${proxyRunning ? "ok" : "warn"}`;
+    $("step-proxy-sub").textContent = proxyRunning ? `http://${relayHost}` : "Needs private key to forward";
+
+    $("step-tokens-box").classList.toggle("done", activeCount > 0);
+    $("step-tokens-sub").textContent = activeCount > 0 ? `${activeCount} active token grant(s)` : "Create pseudo tokens for devs";
+    $("go-create-btn").classList.toggle("hidden", !hasKey);
+
+    // Gate Create Token, Tokens & Usage behind key readiness
+    document.querySelector('[data-tab="create"]').classList.toggle("hidden", !hasKey);
+    document.querySelector('[data-tab="tokens"]').classList.toggle("hidden", !hasKey);
+    document.querySelector('[data-tab="usage"]').classList.toggle("hidden", !hasKey);
+    if (!hasKey && (state.activeTab === "create" || state.activeTab === "tokens" || state.activeTab === "usage")) {
+      switchTab("setup");
+    }
+
+    $("key-empty").classList.toggle("hidden", hasKey);
+    $("key-ready").classList.toggle("hidden", !hasKey);
+    $("key-pub-preview").textContent = pub;
+    $("key-fp").textContent = fp;
+    $("need-priv-notice").classList.toggle("hidden", !hasKey || proxyRunning);
+    $("start-mem-priv-btn").classList.toggle("hidden", !state.sessionPrivateKey);
+
+    $("proxy-url-heading").textContent = `http://${relayHost}`;
+    $("toggle-proxy-btn").disabled = !hasKey;
+    $("toggle-proxy-btn").textContent = proxyRunning ? "Stop proxy" : "Start proxy";
+    $("proxy-status-text").textContent = proxyRunning ? `Running on http://${relayHost}` : "Stopped";
+    $("create-proxy-warn").classList.toggle("hidden", proxyRunning);
+
+    $("help-ui-url").textContent = window.location.origin;
+    $("help-relay-url").textContent = `http://${relayHost}`;
+    $("help-relay-inline").textContent = `http://${relayHost}`;
+
+    renderTemplates(store.templates || []);
+    if (!state.createHeaders.length) {
+      const templates = store.templates || [];
+      const chosen = templates.find((t) => t.id === state.selectedTplId) || templates[0];
+      if (chosen) applyTemplate(chosen, false);
+    }
+    renderNewTplHeaders();
+    renderTokens(grants);
+    renderUsage(store);
+    syncDrawerStatus();
+  }
+
+  function updatePrefixPreview() {
+    const typed = ($("token-tag").value || "").trim().toLowerCase();
+    const active = currentPrefix();
+    const previewPrefix = typed.length === 3 ? `shd_${typed}_` : typed.length === 0 ? "shd_v1_" : active;
+    $("token-pattern-preview").textContent = `${previewPrefix}...`;
+    if (typed.length > 0 && typed.length < 3) {
+      $("prefix-hint").textContent = `Enter ${3 - typed.length} more letter(s)/digit(s) to make a 3-char prefix (current active: ${active}).`;
+    } else {
+      $("prefix-hint").textContent = "Changes apply immediately to new tokens and the active proxy.";
+    }
+  }
+
+  async function savePrefixValue(tagValue, showSuccessBanner = true) {
+    const clean = (tagValue || "").trim().toLowerCase();
+    if (clean.length > 0 && clean.length !== 3) {
+      throw new Error("Prefix tag must be exactly 3 lowercase letters/digits, or blank for default shd_v1_.");
+    }
+    const res = await api("setup/prefix", {
+      method: "POST",
+      body: { tag: clean || null },
+    });
+    state.prefixDirty = false;
+    await refreshOverview();
+    if (showSuccessBanner) {
+      showBanner(`Active token prefix set to ${res.prefix}`, "ok");
+    }
+    return res;
+  }
+
+  async function startProxyFromMemoryIfAvailable() {
+    if (!state.sessionPrivateKey || !state.overview) return false;
+    const relay = state.overview.relay || {};
+    if (relay.status === "unlocked") return true;
+    await api("relay/start", {
+      method: "POST",
+      body: {
+        local_base: computeRelayLocalBase(state.overview.relay_listen),
+        private_key: state.sessionPrivateKey,
+      },
+    });
+    return true;
+  }
+
+  function templateHeadersFor(tpl) {
+    if (tpl.headers && tpl.headers.length) return tpl.headers;
+    return [{ name: tpl.auth_header || "Authorization", placeholder: "Exact header value (e.g. Bearer ...)" }];
+  }
+
+  function applyTemplate(tpl, rerender = true) {
+    state.selectedTplId = tpl.id;
+    $("service-url").value = tpl.upstream_url || "";
+    state.createHeaders = templateHeadersFor(tpl).map((h) => ({
+      name: h.name,
+      placeholder: h.placeholder || "Exact header value (e.g. Bearer ...)",
+      value: "",
+      visible: false,
+    }));
+    if (rerender && state.overview) {
+      renderTemplates((state.overview.store && state.overview.store.templates) || []);
+    }
+    renderCreateHeaders();
+  }
+
+  function renderTemplates(templates) {
+    const list = $("tpl-list");
+    list.innerHTML = "";
+    const all = [
+      ...templates,
+      {
+        id: "custom",
+        name: "Custom",
+        upstream_url: "",
+        builtin: true,
+        headers: [{ name: "Authorization", placeholder: "Exact header value" }],
+      },
+    ];
+    all.forEach((t) => {
+      const row = document.createElement("div");
+      row.className = "tpl-row";
+      const hdrs = templateHeadersFor(t).map((h) => h.name).join(" + ");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `tpl-item ${state.selectedTplId === t.id ? "active" : ""}`;
+      btn.innerHTML = `<div class="tpl-name">${esc(t.name)}</div><div class="tpl-url">${esc(t.upstream_url || "Enter any URL")} (${esc(hdrs)})</div>`;
+      btn.addEventListener("click", () => applyTemplate(t));
+      row.appendChild(btn);
+      if (!t.builtin) {
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "sm danger";
+        del.textContent = "×";
+        del.title = "Delete template";
+        del.addEventListener("click", () =>
+          runAction(async () => {
+            await api(`templates/${encodeURIComponent(t.id)}`, { method: "DELETE" });
+            await refreshOverview();
+            showBanner("Template deleted.", "ok");
+          })
+        );
+        row.appendChild(del);
+      }
+      list.appendChild(row);
+    });
+  }
+
+  function renderHeaderRows(wrapId, items, rerenderFn, fallbackPlaceholder) {
+    const wrap = $(wrapId);
+    wrap.innerHTML = "";
+    items.forEach((h, idx) => {
+      const row = document.createElement("div");
+      row.className = "header-row";
+      row.innerHTML = `
+        <input class="mono" placeholder="Header name" value="${esc(h.name)}" data-h-name>
+        <input type="${h.visible ? "text" : "password"}" class="mono" placeholder="${esc(h.placeholder || fallbackPlaceholder)}" value="${esc(h.value || "")}" data-h-val autocomplete="off">
+        <button type="button" class="sm" data-h-vis>${h.visible ? "Hide" : "Show"}</button>
+        <button type="button" class="sm danger" data-h-del ${items.length === 1 ? "disabled" : ""}>&times;</button>
+      `;
+      row.querySelector("[data-h-name]").addEventListener("input", (e) => {
+        items[idx].name = e.target.value;
+      });
+      row.querySelector("[data-h-val]").addEventListener("input", (e) => {
+        items[idx].value = e.target.value;
+      });
+      row.querySelector("[data-h-vis]").addEventListener("click", () => {
+        items[idx].visible = !items[idx].visible;
+        rerenderFn();
+      });
+      row.querySelector("[data-h-del]").addEventListener("click", () => {
+        items.splice(idx, 1);
+        rerenderFn();
+      });
+      wrap.appendChild(row);
+    });
+  }
+
+  function renderCreateHeaders() {
+    renderHeaderRows("create-headers-list", state.createHeaders, renderCreateHeaders, "Exact header value (e.g. Bearer ...)");
+  }
+
+  function renderEditHeaders() {
+    renderHeaderRows(
+      "edit-headers-list",
+      state.editHeaders,
+      renderEditHeaders,
+      "Blank keeps existing secret, or paste new"
+    );
+  }
+
+  function renderNewTplHeaders() {
+    const wrap = $("new-tpl-headers");
+    wrap.innerHTML = "";
+    state.newTplHeaders.forEach((h, idx) => {
+      const row = document.createElement("div");
+      row.className = "header-row";
+      row.style.gridTemplateColumns = "minmax(0, 1fr) minmax(0, 1.4fr) auto";
+      row.innerHTML = `
+        <input class="mono" placeholder="Header name" value="${esc(h.name)}">
+        <input placeholder="Hint (optional)" value="${esc(h.placeholder || "")}">
+        <button type="button" class="sm danger" ${state.newTplHeaders.length === 1 ? "disabled" : ""}>&times;</button>
+      `;
+      const inputs = row.querySelectorAll("input");
+      inputs[0].addEventListener("input", (e) => (state.newTplHeaders[idx].name = e.target.value));
+      inputs[1].addEventListener("input", (e) => (state.newTplHeaders[idx].placeholder = e.target.value));
+      row.querySelector("button").addEventListener("click", () => {
+        state.newTplHeaders.splice(idx, 1);
+        renderNewTplHeaders();
+      });
+      wrap.appendChild(row);
+    });
+  }
+
+  function renderTokens(combined) {
+    const totalReqs = combined.reduce((sum, g) => sum + (g.requests || 0), 0);
+    $("total-requests-pill").textContent = `${totalReqs} total requests`;
+
+    const query = ($("tokens-search").value || "").trim().toLowerCase();
+    const visible = combined.filter((g) => {
+      if (!query) return true;
+      return [g.label, g.short_id, g.upstream_url, ...(g.issued_to || [])]
+        .filter(Boolean)
+        .some((v) => v.toLowerCase().includes(query));
+    });
+
+    const tbody = $("tokens-tbody");
+    if (!visible.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="muted">${combined.length ? "No matching tokens." : "No tokens created yet."}</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = visible
+      .map((g) => {
+        const revoked = Boolean(g.revoked_at);
+        const hdrs = (g.headers || []).map((h) => h.name).join(", ");
+        const usersHtml = (g.issued_to || []).length
+          ? g.issued_to.map((u) => `<span class="pill" style="margin: 1px 2px;">${esc(u)}</span>`).join("")
+          : '<span class="muted">-</span>';
+        const isSelected = state.inspectingGrantId === g.grant_id && !$("token-drawer").classList.contains("hidden");
+        return `<tr class="${isSelected ? "active-row" : ""}">
+          <td>
+            <button type="button" class="row-link" data-open-grant="${esc(g.grant_id)}">${esc(g.label || "(unlabeled)")}</button>
+            <div class="mono muted">${esc(g.short_id)}</div>
+          </td>
+          <td class="mono">${esc(g.upstream_url)}</td>
+          <td>${usersHtml}</td>
+          <td class="mono">${esc(hdrs)}</td>
+          <td><strong>${g.requests || 0}</strong> <span class="muted">(${g.today_requests || 0} today)</span></td>
+          <td><span class="pill ${revoked ? "danger" : "ok"}">${revoked ? "Revoked" : "Active"}</span></td>
+          <td>
+            <div class="row">
+              <button type="button" class="sm" data-share-grant="${esc(g.grant_id)}" ${revoked ? "disabled" : ""}>Copy / Share</button>
+              <button type="button" class="sm" data-test-grant="${esc(g.grant_id)}">Test</button>
+              <button type="button" class="sm" data-edit-grant="${esc(g.grant_id)}">Edit / Rotate</button>
+              <button type="button" class="sm danger" data-revoke-grant="${esc(g.grant_id)}" ${revoked ? "disabled" : ""}>Revoke</button>
+            </div>
+          </td>
+        </tr>`;
+      })
+      .join("");
+
+    const openFor = (gid, dTab) => {
+      const g = combined.find((x) => x.grant_id === gid);
+      if (g) runAction(() => openInspector(g, dTab));
+    };
+    tbody.querySelectorAll("[data-open-grant]").forEach((btn) =>
+      btn.addEventListener("click", () => openFor(btn.dataset.openGrant, "share"))
+    );
+    tbody.querySelectorAll("[data-share-grant]").forEach((btn) =>
+      btn.addEventListener("click", () => openFor(btn.dataset.shareGrant, "share"))
+    );
+    tbody.querySelectorAll("[data-test-grant]").forEach((btn) =>
+      btn.addEventListener("click", () => openFor(btn.dataset.testGrant, "test"))
+    );
+    tbody.querySelectorAll("[data-edit-grant]").forEach((btn) =>
+      btn.addEventListener("click", () => openFor(btn.dataset.editGrant, "edit"))
+    );
+    tbody.querySelectorAll("[data-revoke-grant]").forEach((btn) =>
+      btn.addEventListener("click", () =>
+        runAction(async () => {
+          await api(`grants/${encodeURIComponent(btn.dataset.revokeGrant)}/revoke`, {
+            method: "POST",
+            body: { reason: "revoked via console" },
+          });
+          await refreshOverview();
+          showBanner("Token revoked immediately.", "ok");
+        })
+      )
+    );
+  }
+
+  function renderUsage(store) {
+    $("stat-today-reqs").textContent = String(store.today_requests || 0);
+    $("stat-total-reqs").textContent = String(store.total_requests || 0);
+    $("stat-today-errors").textContent = String(store.today_errors || 0);
+
+    const query = ($("usage-search").value || "").trim().toLowerCase();
+    const rows = (store.daily_stats || []).filter((r) => {
+      if (!query) return true;
+      return [r.day, r.label, r.grant_id, r.upstream_url, ...(r.issued_to || [])]
+        .filter(Boolean)
+        .some((v) => v.toLowerCase().includes(query));
+    });
+
+    const tbody = $("usage-tbody");
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="muted">No usage recorded yet. Send a request via the proxy or test a token.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = rows
+      .map(
+        (r) => `<tr>
+          <td class="mono">${esc(r.day)}</td>
+          <td><div><strong>${esc(r.label || "(unlabeled)")}</strong></div><div class="mono muted">${esc(r.grant_id.slice(0, 12))}</div></td>
+          <td class="mono">${esc(r.upstream_url || "-")}</td>
+          <td>${(r.issued_to || []).length ? r.issued_to.map((u) => `<span class="pill" style="margin: 1px 2px;">${esc(u)}</span>`).join("") : '<span class="muted">-</span>'}</td>
+          <td><strong>${r.requests}</strong></td>
+          <td>${r.errors > 0 ? `<span class="pill danger">${r.errors}</span>` : '<span class="muted">0</span>'}</td>
+        </tr>`
+      )
+      .join("");
+  }
+
+  function renderTokenBlocks(containerId, items) {
+    const listEl = $(containerId);
+    listEl.innerHTML = "";
+    const table = document.createElement("table");
+    table.className = "token-output-table";
+    table.innerHTML = `
+      <thead>
+        <tr>
+          <th style="width: 190px;">Header</th>
+          <th>Pseudo Token</th>
+          <th style="width: 82px;">Copy</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    `;
+    const tbody = table.querySelector("tbody");
+    items.forEach((item) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="mono"><strong>${esc(item.name)}</strong></td>
+        <td><input class="mono" type="text" readonly value="${esc(item.token)}"></td>
+        <td><button type="button" class="sm">Copy</button></td>
+      `;
+      tr.querySelector("button").addEventListener("click", () => copyText(item.token, `Copied pseudo token for ${item.name}.`));
+      tbody.appendChild(tr);
+    });
+    listEl.appendChild(table);
+  }
+
+  async function copyText(text, msg) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showBanner(msg, "ok");
+    } catch {
+      showBanner("Clipboard unavailable; copy manually from the field.", "err");
+    }
+  }
+
+  function suggestedTestPath(upstreamUrl) {
+    const u = (upstreamUrl || "").toLowerCase();
+    if (u.includes("github.com") || u.includes("gitlab.com")) return "/user";
+    if (u.includes("openai.com")) return "/models";
+    return "/";
+  }
+
+  function buildEnvLines(items) {
+    return (items || [])
+      .map((item) => `${item.name.toUpperCase().replace(/[^A-Z0-9]/g, "_")}=${item.token}`)
+      .join("\n");
+  }
+
+  function buildCurlSnippet(items) {
+    const relayHost = computeRelayHost(state.overview && state.overview.relay_listen);
+    const curlHeaders = (items || [])
+      .map((item) => `  -H "${item.name}: ${item.token}"`)
+      .join(" \\\n");
+    return `# Send to the proxy URL; keep any scheme (Bearer / Token) your app uses if not baked into the secret\ncurl \\\n${curlHeaders} \\\n  http://${relayHost}/...`;
+  }
+
+  async function resolveGrantTokens(grant) {
+    const cached = state.sessionTokensByGrant[grant.grant_id];
+    if (cached && cached.length) return cached;
+    try {
+      const res = await api(`grants/${encodeURIComponent(grant.grant_id)}/tokens`);
+      if (res.available && res.tokens && res.tokens.length) {
+        state.sessionTokensByGrant[grant.grant_id] = res.tokens;
+        return res.tokens;
+      }
+    } catch {}
+    return null;
+  }
+
+  function switchDrawerTab(dTab) {
+    state.drawerTab = dTab;
+    document.querySelectorAll("[data-drawer-tab]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.drawerTab === dTab);
+    });
+    $("drawer-panel-share").classList.toggle("hidden", dTab !== "share");
+    $("drawer-panel-test").classList.toggle("hidden", dTab !== "test");
+    $("drawer-panel-edit").classList.toggle("hidden", dTab !== "edit");
+  }
+
+  function syncDrawerStatus() {
+    if (!state.inspectingGrantId || $("token-drawer").classList.contains("hidden")) return;
+    const grant = combinedGrants().find((g) => g.grant_id === state.inspectingGrantId);
+    if (!grant) return;
+    const revoked = Boolean(grant.revoked_at);
+    $("drawer-title").textContent = grant.label || "(unlabeled)";
+    $("drawer-short-id").textContent = grant.short_id;
+    $("drawer-url").textContent = grant.upstream_url || "";
+    $("drawer-status-pill").textContent = revoked ? "Revoked" : "Active";
+    $("drawer-status-pill").className = `pill ${revoked ? "danger" : "ok"}`;
+
+    const proxyRunning = Boolean(state.overview && state.overview.relay && state.overview.relay.status === "unlocked");
+    $("test-proxy-stopped-warn").classList.toggle("hidden", proxyRunning);
+    $("test-start-proxy-btn").classList.toggle("hidden", !state.sessionPrivateKey);
+  }
+
+  function closeDrawer() {
+    state.inspectingGrantId = null;
+    $("drawer-backdrop").classList.add("hidden");
+    $("token-drawer").classList.add("hidden");
+    if (state.overview) renderTokens(combinedGrants());
+  }
+
+  async function populateInspectorData(grant, resetTestAndEdit = true) {
+    state.inspectingGrantId = grant.grant_id;
+    syncDrawerStatus();
+
+    const tokens = grant.revoked_at ? null : await resolveGrantTokens(grant);
+    // Share tab
+    $("share-users").value = (grant.issued_to || []).join(", ");
+    if (tokens && tokens.length) {
+      state.lastSharedBatch = tokens;
+      $("share-unavailable").classList.add("hidden");
+      $("share-available").classList.remove("hidden");
+      $("copy-share-env-btn").classList.remove("hidden");
+      $("copy-share-curl-btn").classList.remove("hidden");
+      renderTokenBlocks("share-tokens-list", tokens);
+      $("share-curl-box").textContent = buildCurlSnippet(tokens);
+    } else {
+      state.lastSharedBatch = [];
+      $("share-available").classList.add("hidden");
+      $("copy-share-env-btn").classList.add("hidden");
+      $("copy-share-curl-btn").classList.add("hidden");
+      $("share-unavailable").classList.remove("hidden");
+    }
+
+    if (resetTestAndEdit) {
+      // Test tab
+      state.revealTestSecret = false;
+      $("toggle-test-reveal").textContent = "Reveal secret";
+      $("token-test-output").classList.add("hidden");
+      $("test-path").value = suggestedTestPath(grant.upstream_url);
+      if (tokens && tokens.length) {
+        $("test-header-lines").value = tokens.map((t) => `${t.name}: ${t.token}`).join("\n");
+      } else {
+        const prefix = currentPrefix();
+        $("test-header-lines").value = (grant.headers || [])
+          .map((h) => `${h.name}: ${prefix}<paste-token>`)
+          .join("\n");
+      }
+
+      // Edit tab
+      $("rotated-output").classList.add("hidden");
+      $("edit-url").value = grant.upstream_url || "";
+      $("edit-label").value = grant.label || "";
+      $("edit-users").value = (grant.issued_to || []).join(", ");
+      state.editHeaders = (grant.headers || []).map((h) => ({
+        name: h.name,
+        value: "",
+        visible: false,
+        placeholder: "Blank keeps existing secret, or paste new",
+      }));
+      renderEditHeaders();
+    }
+  }
+
+  async function openInspector(grant, dTab = "share") {
+    $("drawer-backdrop").classList.remove("hidden");
+    $("token-drawer").classList.remove("hidden");
+    switchDrawerTab(dTab);
+    await populateInspectorData(grant, true);
+    renderTokens(combinedGrants());
+  }
+
+  async function executeInspectTest() {
+    const headerLines = $("test-header-lines")
+      .value.split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const res = await api("test-inspect", {
+      method: "POST",
+      body: {
+        method: $("test-method").value.trim() || "GET",
+        path: $("test-path").value.trim() || "/",
+        header_lines: headerLines,
+        reveal: state.revealTestSecret,
+      },
+    });
+    $("token-test-output").classList.remove("hidden");
+    $("test-preview-in").textContent = res.sent_in || "";
+    $("test-preview-out").textContent = res.sent_upstream || "";
+    const statusPill = $("test-status-pill");
+    statusPill.textContent = `HTTP ${res.status}`;
+    statusPill.className = `pill ${res.status >= 200 && res.status < 300 ? "ok" : "danger"}`;
+    $("test-latency-pill").textContent = `${res.latency_ms} ms`;
+    const errPill = $("test-error-pill");
+    if (res.error_header) {
+      errPill.textContent = `X-Seal-Shadow-Error: ${res.error_header}`;
+      errPill.classList.remove("hidden");
+    } else {
+      errPill.classList.add("hidden");
+    }
+    let body = res.body || "";
+    try {
+      body = JSON.stringify(JSON.parse(body), null, 2);
+    } catch {}
+    const hdrLines = (res.headers || []).map(([k, v]) => `${k}: ${v}`).join("\n");
+    $("test-preview-resp").textContent = hdrLines ? `${hdrLines}\n\n${body}` : body;
+    await refreshOverview();
+  }
+
+  function readFileInto(inputEl, onText) {
+    const file = inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      onText(String(reader.result || "").trim());
+      inputEl.value = "";
+    };
+    reader.readAsText(file);
+  }
+
+  function downloadText(filename, content) {
+    const blob = new Blob([content], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  // Event wiring
+  $("toggle-admin-vis").addEventListener("click", () => {
+    const inp = $("admin-token");
+    const show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    $("toggle-admin-vis").textContent = show ? "Hide" : "Show";
+  });
+
+  $("login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const token = $("admin-token").value.trim();
+    if (!token) return;
+    await unlockConsole(token);
+  });
+
+  async function unlockConsole(token) {
+    $("auth-error").textContent = "";
+    state.adminToken = token;
+    try {
+      await api("session");
+      $("auth-gate").classList.add("hidden");
+      $("workspace").classList.remove("hidden");
+      state.prefixDirty = false;
+      await refreshOverview();
+      switchTab(hasKeyReady() ? "create" : "setup");
+      state.pollTimer = setInterval(() => {
+        if (state.adminToken) refreshOverview().catch(() => {});
+      }, 3000);
+    } catch (err) {
+      state.adminToken = "";
+      $("auth-error").textContent = err.message || "Invalid admin token.";
+    }
+  }
+
+  (function tryHashTokenLogin() {
+    const hash = window.location.hash || "";
+    const match = hash.match(/#token=([^&]+)/);
+    if (!match) return;
+    const tok = decodeURIComponent(match[1]).trim();
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (tok) {
+      $("admin-token").value = tok;
+      unlockConsole(tok);
+    }
+  })();
+
+  $("sign-out").addEventListener("click", () => signOut());
+
+  document.querySelectorAll(".tab-btn[data-tab]").forEach((b) => {
+    b.addEventListener("click", () => switchTab(b.dataset.tab));
+  });
+
+  $("prefix-pill").addEventListener("click", () => {
+    switchTab("setup");
+    $("token-tag").focus();
+  });
+  $("key-pill").addEventListener("click", () => switchTab("setup"));
+  $("proxy-pill").addEventListener("click", () => switchTab("setup"));
+
+  $("token-tag").addEventListener("input", (e) => {
+    const clean = e.target.value.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 3);
+    e.target.value = clean;
+    state.prefixDirty = true;
+    updatePrefixPreview();
+    if (state.prefixAutoSaveTimer) clearTimeout(state.prefixAutoSaveTimer);
+    if (clean.length === 3) {
+      state.prefixAutoSaveTimer = setTimeout(() => {
+        runAction(() => savePrefixValue(clean, true));
+      }, 300);
+    }
+  });
+
+  $("token-tag").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (state.prefixAutoSaveTimer) clearTimeout(state.prefixAutoSaveTimer);
+      runAction(() => savePrefixValue($("token-tag").value, true));
+    }
+  });
+
+  $("apply-prefix-btn").addEventListener("click", () => {
+    if (state.prefixAutoSaveTimer) clearTimeout(state.prefixAutoSaveTimer);
+    runAction(() => savePrefixValue($("token-tag").value, true));
+  });
+
+  $("reset-prefix-btn").addEventListener("click", () => {
+    if (state.prefixAutoSaveTimer) clearTimeout(state.prefixAutoSaveTimer);
+    $("token-tag").value = "";
+    runAction(() => savePrefixValue("", true));
+  });
+
+  $("create-key-btn").addEventListener("click", () =>
+    runAction(async () => {
+      const typedTag = $("token-tag").value.trim().toLowerCase();
+      if (typedTag.length === 3) {
+        await savePrefixValue(typedTag, false);
+      }
+      const generated = await api("keygen", { method: "POST", body: {} });
+      state.sessionPrivateKey = generated.private_key;
+      await api("setup/load-key", {
+        method: "POST",
+        body: { key: generated.public_key, name: "Relay Key" },
+      });
+      await refreshOverview();
+      await startProxyFromMemoryIfAvailable();
+      downloadText("seal-shadow.key", generated.private_key + "\n");
+      await refreshOverview();
+      showBanner("Key created, proxy started, and seal-shadow.key downloaded for backup.", "ok");
+    })
+  );
+
+  $("load-key-file").addEventListener("change", (e) =>
+    readFileInto(e.target, (text) =>
+      runAction(async () => {
+        const typedTag = $("token-tag").value.trim().toLowerCase();
+        if (typedTag.length === 3) {
+          await savePrefixValue(typedTag, false);
+        }
+        const res = await api("setup/load-key", {
+          method: "POST",
+          body: { key: text, name: "Loaded Key" },
+        });
+        if (res.kind === "private") {
+          state.sessionPrivateKey = text;
+          await refreshOverview();
+          await startProxyFromMemoryIfAvailable();
+        }
+        await refreshOverview();
+        showBanner(
+          res.kind === "private"
+            ? "Loaded .key and started proxy."
+            : "Loaded .pub key (create-only mode until you load .key).",
+          "ok"
+        );
+      })
+    )
+  );
+
+  $("load-priv-only-file").addEventListener("change", (e) =>
+    readFileInto(e.target, (text) =>
+      runAction(async () => {
+        const res = await api("setup/load-key", {
+          method: "POST",
+          body: { key: text, name: "Loaded Key" },
+        });
+        if (res.kind !== "private") {
+          throw new Error("Please select a .key file starting with shd_priv_");
+        }
+        state.sessionPrivateKey = text;
+        await refreshOverview();
+        await startProxyFromMemoryIfAvailable();
+        await refreshOverview();
+        showBanner("Private key loaded and proxy started.", "ok");
+      })
+    )
+  );
+
+  $("start-mem-priv-btn").addEventListener("click", () =>
+    runAction(async () => {
+      await startProxyFromMemoryIfAvailable();
+      await refreshOverview();
+      showBanner("Proxy started.", "ok");
+    })
+  );
+
+  $("toggle-paste-key-btn").addEventListener("click", () => $("paste-key-box").classList.toggle("hidden"));
+  $("submit-paste-key-btn").addEventListener("click", () =>
+    runAction(async () => {
+      const text = $("paste-key-input").value.trim();
+      if (!text) throw new Error("Paste a shd_pub_ or shd_priv_ key.");
+      const typedTag = $("token-tag").value.trim().toLowerCase();
+      if (typedTag.length === 3) {
+        await savePrefixValue(typedTag, false);
+      }
+      const res = await api("setup/load-key", {
+        method: "POST",
+        body: { key: text, name: "Loaded Key" },
+      });
+      if (res.kind === "private") {
+        state.sessionPrivateKey = text;
+        await refreshOverview();
+        await startProxyFromMemoryIfAvailable();
+      }
+      $("paste-key-input").value = "";
+      $("paste-key-box").classList.add("hidden");
+      await refreshOverview();
+      showBanner(res.kind === "private" ? "Key loaded and proxy started." : "Public key loaded.", "ok");
+    })
+  );
+
+  $("copy-pub-btn").addEventListener("click", () => {
+    const pub = activePublicKey();
+    if (pub) copyText(pub, "Public key copied.");
+  });
+
+  $("copy-proxy-url-btn").addEventListener("click", () => {
+    const url = $("proxy-url-heading").textContent;
+    if (url) copyText(url, `Copied Proxy URL (${url}).`);
+  });
+
+  $("reset-key-btn").addEventListener("click", () =>
+    runAction(async () => {
+      const relay = (state.overview && state.overview.relay) || {};
+      if (relay.status === "unlocked") {
+        await api("relay/lock", { method: "POST", body: { force: false } });
+      }
+      const keys = (state.overview && state.overview.store && state.overview.store.public_keys) || [];
+      for (const k of keys) {
+        await api(`keys/${encodeURIComponent(k.id)}`, { method: "DELETE" });
+      }
+      state.sessionPrivateKey = null;
+      await refreshOverview();
+      showBanner("Key cleared and proxy stopped.", "");
+    })
+  );
+
+  $("toggle-proxy-btn").addEventListener("click", () =>
+    runAction(async () => {
+      const data = state.overview || {};
+      const relay = data.relay || {};
+      if (relay.status === "unlocked") {
+        await api("relay/lock", { method: "POST", body: { force: false } });
+        await refreshOverview();
+        showBanner("Proxy stopped.", "");
+        return;
+      }
+      if (!state.sessionPrivateKey) {
+        throw new Error("Upload your .key (shd_priv_...) file on the left to start the proxy.");
+      }
+      await startProxyFromMemoryIfAvailable();
+      await refreshOverview();
+      showBanner(`Proxy started on http://${computeRelayHost(data.relay_listen)}`, "ok");
+    })
+  );
+
+  $("go-create-btn").addEventListener("click", () => switchTab("create"));
+  $("create-jump-setup").addEventListener("click", (e) => {
+    e.preventDefault();
+    switchTab("setup");
+  });
+
+  function setNewTemplateMode(open) {
+    $("tpl-browse-box").classList.toggle("hidden", open);
+    $("new-tpl-box").classList.toggle("hidden", !open);
+    $("tpl-panel-title").textContent = open ? "New template" : "Templates";
+    $("toggle-new-tpl").textContent = open ? "Back to list" : "+ New template";
+  }
+
+  $("toggle-new-tpl").addEventListener("click", () => {
+    const isClosed = $("new-tpl-box").classList.contains("hidden");
+    setNewTemplateMode(isClosed);
+  });
+  $("cancel-tpl-btn").addEventListener("click", () => setNewTemplateMode(false));
+  $("add-tpl-header-btn").addEventListener("click", () => {
+    state.newTplHeaders.push({ name: "", placeholder: "" });
+    renderNewTplHeaders();
+  });
+  $("add-create-header-btn").addEventListener("click", () => {
+    state.createHeaders.push({ name: "", placeholder: "Exact header value (e.g. Bearer ...)", value: "", visible: false });
+    renderCreateHeaders();
+  });
+
+  $("save-tpl-btn").addEventListener("click", () =>
+    runAction(async () => {
+      const name = $("new-tpl-name").value.trim();
+      const url = $("new-tpl-url").value.trim();
+      const headers = state.newTplHeaders
+        .map((h) => ({ name: h.name.trim(), placeholder: h.placeholder.trim() }))
+        .filter((h) => h.name);
+      if (!name || !url || !headers.length) {
+        throw new Error("Template name, Base URL, and at least one header are required.");
+      }
+      const res = await api("templates", {
+        method: "POST",
+        body: { name, upstream_url: url, headers },
+      });
+      $("new-tpl-name").value = "";
+      $("new-tpl-url").value = "";
+      state.newTplHeaders = [{ name: "Authorization", placeholder: "e.g. Bearer ghp_..." }];
+      setNewTemplateMode(false);
+      await refreshOverview();
+      if (res.template) applyTemplate(res.template);
+      showBanner("Template saved.", "ok");
+    })
+  );
+
+  $("reset-create-form-btn").addEventListener("click", () => {
+    $("token-label").value = "";
+    $("issued-to").value = "";
+    state.createHeaders.forEach((h) => {
+      h.value = "";
+      h.visible = false;
+    });
+    renderCreateHeaders();
+    clearCreateOutput();
+  });
+
+  $("generate-token-btn").addEventListener("click", () =>
+    runAction(async () => {
+      const pub = activePublicKey();
+      if (!pub) throw new Error("Set up a public key on Setup first.");
+      const url = $("service-url").value.trim();
+      const label = $("token-label").value.trim();
+      const users = $("issued-to")
+        .value.split(",")
+        .map((u) => u.trim())
+        .filter(Boolean);
+      const headers = state.createHeaders
+        .map((h) => ({ name: h.name.trim(), secret: h.value }))
+        .filter((h) => h.name && h.secret);
+      if (!url || !headers.length) {
+        throw new Error("Enter Service URL and at least one header value.");
+      }
+      const res = await api("grants", {
+        method: "POST",
+        body: {
+          public_key: pub,
+          url,
+          label,
+          issued_to: users,
+          headers,
+        },
+      });
+      state.createHeaders.forEach((h) => {
+        h.value = "";
+        h.visible = false;
+      });
+      renderCreateHeaders();
+
+      const generated = res.tokens || [];
+      if (res.grant && res.grant.grant_id) {
+        state.sessionTokensByGrant[res.grant.grant_id] = generated;
+        state.lastGeneratedGrantId = res.grant.grant_id;
+      }
+      state.lastGeneratedBatch = generated;
+      renderTokenBlocks("pseudo-tokens-list", generated);
+      $("usage-example-box").textContent = buildCurlSnippet(generated);
+      $("token-output").classList.remove("hidden");
+      $("token-output").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      await refreshOverview();
+      showBanner(`Generated ${generated.length} pseudo token(s).`, "ok");
+    })
+  );
+
+  $("copy-all-tokens-btn").addEventListener("click", () => {
+    const lines = buildEnvLines(state.lastGeneratedBatch);
+    if (lines) copyText(lines, "Copied tokens as .env entries.");
+  });
+  $("copy-create-curl-btn").addEventListener("click", () => {
+    const txt = $("usage-example-box").textContent;
+    if (txt) copyText(txt, "Copied curl snippet.");
+  });
+  $("clear-create-output-btn").addEventListener("click", () => {
+    clearCreateOutput();
+    $("token-label").focus();
+  });
+  $("test-created-token-btn").addEventListener("click", () =>
+    runAction(async () => {
+      const gid = state.lastGeneratedGrantId;
+      if (!gid) return;
+      switchTab("tokens");
+      const g = combinedGrants().find((x) => x.grant_id === gid);
+      if (g) await openInspector(g, "test");
+    })
+  );
+
+  $("tokens-new-btn").addEventListener("click", () => switchTab("create"));
+
+  $("tokens-search").addEventListener("input", () => {
+    if (state.overview && state.overview.store) {
+      renderTokens(combinedGrants());
+    }
+  });
+  $("usage-search").addEventListener("input", () => {
+    if (state.overview && state.overview.store) {
+      renderUsage(state.overview.store);
+    }
+  });
+
+  // Drawer wiring
+  $("close-drawer-btn").addEventListener("click", closeDrawer);
+  $("drawer-backdrop").addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("token-drawer").classList.contains("hidden")) {
+      closeDrawer();
+    }
+  });
+  document.querySelectorAll("[data-drawer-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => switchDrawerTab(btn.dataset.drawerTab));
+  });
+
+  $("copy-share-env-btn").addEventListener("click", () => {
+    const lines = buildEnvLines(state.lastSharedBatch);
+    if (lines) copyText(lines, "Copied tokens as .env entries.");
+  });
+  $("copy-share-curl-btn").addEventListener("click", () => {
+    const txt = $("share-curl-box").textContent;
+    if (txt) copyText(txt, "Copied curl snippet.");
+  });
+  $("share-jump-rotate-btn").addEventListener("click", () => switchDrawerTab("edit"));
+
+  $("save-share-users-btn").addEventListener("click", () =>
+    runAction(async () => {
+      if (!state.inspectingGrantId) return;
+      const grant = combinedGrants().find((g) => g.grant_id === state.inspectingGrantId);
+      const users = $("share-users")
+        .value.split(",")
+        .map((u) => u.trim())
+        .filter(Boolean);
+      await api(`grants/${encodeURIComponent(state.inspectingGrantId)}`, {
+        method: "PATCH",
+        body: {
+          label: (grant && grant.label) || "",
+          issued_to: users,
+        },
+      });
+      await refreshOverview();
+      $("edit-users").value = users.join(", ");
+      showBanner("Updated Issued to recipients.", "ok");
+    })
+  );
+
+  $("test-start-proxy-btn").addEventListener("click", () =>
+    runAction(async () => {
+      await startProxyFromMemoryIfAvailable();
+      await refreshOverview();
+      showBanner("Proxy started.", "ok");
+    })
+  );
+  $("test-jump-setup-btn").addEventListener("click", () => switchTab("setup"));
+  $("run-token-test-btn").addEventListener("click", () => runAction(executeInspectTest));
+  $("toggle-test-reveal").addEventListener("click", () =>
+    runAction(async () => {
+      state.revealTestSecret = !state.revealTestSecret;
+      $("toggle-test-reveal").textContent = state.revealTestSecret ? "Hide secret" : "Reveal secret";
+      await executeInspectTest();
+    })
+  );
+
+  $("add-edit-header-btn").addEventListener("click", () => {
+    state.editHeaders.push({ name: "", value: "", visible: false, placeholder: "Exact header value" });
+    renderEditHeaders();
+  });
+  $("save-meta-btn").addEventListener("click", () =>
+    runAction(async () => {
+      if (!state.inspectingGrantId) return;
+      const users = $("edit-users")
+        .value.split(",")
+        .map((u) => u.trim())
+        .filter(Boolean);
+      await api(`grants/${encodeURIComponent(state.inspectingGrantId)}`, {
+        method: "PATCH",
+        body: {
+          label: $("edit-label").value.trim(),
+          issued_to: users,
+        },
+      });
+      await refreshOverview();
+      $("share-users").value = users.join(", ");
+      showBanner("Updated token metadata.", "ok");
+    })
+  );
+  $("rotate-token-btn").addEventListener("click", () =>
+    runAction(async () => {
+      if (!state.inspectingGrantId) return;
+      const pub = activePublicKey();
+      if (!pub) throw new Error("Set up a public key on Setup first.");
+      const users = $("edit-users")
+        .value.split(",")
+        .map((u) => u.trim())
+        .filter(Boolean);
+      const headers = state.editHeaders
+        .map((h) => ({
+          name: h.name.trim(),
+          secret: h.value ? h.value : null,
+        }))
+        .filter((h) => h.name);
+      const res = await api(`grants/${encodeURIComponent(state.inspectingGrantId)}/rotate`, {
+        method: "POST",
+        body: {
+          public_key: pub,
+          url: $("edit-url").value.trim(),
+          label: $("edit-label").value.trim(),
+          issued_to: users,
+          revoke_old: $("edit-revoke-old").checked,
+          headers,
+        },
+      });
+      const rotated = res.tokens || [];
+      if (res.grant && res.grant.grant_id) {
+        state.inspectingGrantId = res.grant.grant_id;
+        state.sessionTokensByGrant[res.grant.grant_id] = rotated;
+      }
+      state.lastRotatedBatch = rotated;
+      renderTokenBlocks("rotated-tokens-list", rotated);
+      $("rotated-output").classList.remove("hidden");
+      await refreshOverview();
+      const updatedGrant = combinedGrants().find((g) => g.grant_id === state.inspectingGrantId);
+      if (updatedGrant) {
+        await populateInspectorData(updatedGrant, false);
+        $("test-header-lines").value = rotated.map((t) => `${t.name}: ${t.token}`).join("\n");
+        $("token-test-output").classList.add("hidden");
+      }
+      showBanner(`Rotated ${rotated.length} pseudo token(s).`, "ok");
+    })
+  );
+  $("copy-rotated-btn").addEventListener("click", () => {
+    const lines = buildEnvLines(state.lastRotatedBatch);
+    if (lines) copyText(lines, "Copied rotated tokens as .env entries.");
+  });
+  $("test-rotated-btn").addEventListener("click", () => switchDrawerTab("test"));
+
+  $("reconcile-usage-btn").addEventListener("click", () =>
+    runAction(async () => {
+      const res = await api("usage/reconcile", { method: "POST", body: {} });
+      await refreshOverview();
+      showBanner(`Daily reconciliation completed (${res.reconciled_groups} group(s) rolled up).`, "ok");
+    })
+  );
+
+  window.addEventListener("beforeunload", () => {
+    state.sessionPrivateKey = null;
+    state.adminToken = "";
+    state.sessionTokensByGrant = {};
+  });
+</script>
+</body>
+</html>

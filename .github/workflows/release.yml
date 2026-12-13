@@ -1,0 +1,161 @@
+name: Release
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version tag to create on main (for example v0.1.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - name: Check runner Rust toolchain
+        run: |
+          rustc --version
+          cargo --version
+      - run: cargo fmt --check
+      # Lint the test-only SSRF bypass code too; e2e.py builds with it.
+      - run: cargo clippy --locked --all-targets --features test-ssrf-bypass -- -D warnings
+      - run: cargo test --locked
+      # Behaviour tests run the real binary against a loopback mock upstream.
+      - run: python3 tests/e2e.py
+      # Known vulnerabilities in dependencies (RustSec advisory database).
+      # Built from crates.io rather than installed by a third-party action.
+      - run: cargo install --locked cargo-audit
+      - run: cargo audit
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-24.04
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-24.04-arm
+          - target: x86_64-pc-windows-msvc
+            runner: windows-latest
+          - target: aarch64-pc-windows-msvc
+            runner: windows-11-arm
+          - target: aarch64-apple-darwin
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build release binary
+        shell: bash
+        run: |
+          rustup target add "${{ matrix.target }}"
+          cargo build --locked --release --target "${{ matrix.target }}"
+      - name: Package binary
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          VERSION: ${{ inputs.tag }}
+        run: |
+          set -eu
+
+          # Keep asset names independent of Rust's target-triple spelling.
+          if [[ "$TARGET" == *windows* ]]; then
+            BINARY="seal-shadow.exe"
+            OS="windows"
+          else
+            BINARY="seal-shadow"
+            if [[ "$TARGET" == *apple-darwin ]]; then
+              OS="macos"
+            else
+              OS="linux"
+            fi
+          fi
+          ARCH="${TARGET%%-*}"
+          ARCHIVE="seal-shadow-${VERSION}-${ARCH}-${OS}.tar.gz"
+
+          mkdir -p dist/package
+          cp "target/${TARGET}/release/${BINARY}" dist/package/
+          cp README.md LICENSE dist/package/
+
+          tar -C dist/package -czf "dist/${ARCHIVE}" .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: seal-shadow-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: seal-shadow-*
+          path: dist
+          merge-multiple: true
+
+      - name: Verify downloaded artifacts
+        run: |
+          shopt -s nullglob
+          assets=(dist/*.tar.gz)
+          echo "Contents of dist/"
+          ls -R dist
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "ERROR: no release archives were downloaded."
+            exit 1
+          fi
+
+      - name: Create or verify release tag
+        env:
+          VERSION: ${{ inputs.tag }}
+        run: |
+          set -eu
+          if git ls-remote --exit-code origin "refs/tags/${VERSION}" >/dev/null 2>&1; then
+            tag_sha=$(git ls-remote origin "refs/tags/${VERSION}^{}" | cut -f1)
+            if [ -z "$tag_sha" ]; then
+              tag_sha=$(git ls-remote origin "refs/tags/${VERSION}" | cut -f1)
+            fi
+            head_sha=$(git rev-parse HEAD)
+            if [ "$tag_sha" != "$head_sha" ]; then
+              echo "Tag ${VERSION} already exists at a different commit — aborting"
+              exit 1
+            fi
+            echo "Tag ${VERSION} already points to HEAD; continuing."
+          else
+            git tag "${VERSION}" HEAD
+            git push origin "refs/tags/${VERSION}"
+          fi
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.tag }}
+        run: |
+          set -eu
+          shopt -s nullglob
+          assets=(dist/*.tar.gz)
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "ERROR: no release assets found."
+            exit 1
+          fi
+          gh release create "${VERSION}" "${assets[@]}" --title "${VERSION}" --generate-notes

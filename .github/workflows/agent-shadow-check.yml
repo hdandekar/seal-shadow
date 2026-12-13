@@ -1,0 +1,130 @@
+name: agent-shadow check
+
+# Runs scripts/check-agent-shadow.sh on GitHub's Ubuntu machines against real
+# Docker (rootful) and real Podman (rootless), with seal-shadow both on the
+# host and as a container, on agent-shadow's shared and isolated networks.
+# Manual only: seal-shadow's own CI does not depend on agent-shadow.
+on:
+  workflow_dispatch:
+    inputs:
+      agent_shadow_ref:
+        description: agent-shadow branch, tag or commit to test with
+        default: main
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.engine }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [docker, podman]
+    env:
+      AGENT_SHADOW_ENGINE: ${{ matrix.engine }}
+      # Headless: answer agent-shadow's Allow/Deny dialog with Deny.
+      AGENT_SHADOW_APPROVE: deny
+      # agent-shadow asks for 4 CPUs by default; Docker refuses more than the
+      # machine has, and some GitHub runners have only 2.
+      DEFAULT_CPUS: 2
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/checkout@v7
+        with:
+          repository: hdandekar/agent-shadow
+          ref: ${{ inputs.agent_shadow_ref || 'main' }}
+          path: agent-shadow
+
+      # Same setup as agent-shadow's own Linux CI.
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          pkgs="zsh"
+          if [ "$AGENT_SHADOW_ENGINE" = podman ]; then pkgs="$pkgs podman"; fi
+          sudo apt-get install -y --no-install-recommends $pkgs
+          if [ "$AGENT_SHADOW_ENGINE" = podman ]; then
+            if ! grep -q "^${USER}:" /etc/subuid 2>/dev/null; then
+              sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$USER"
+              podman system migrate
+            fi
+            podman info
+          else
+            docker info
+          fi
+
+      - name: Install and set up agent-shadow
+        run: |
+          (cd agent-shadow && zsh ./install.sh)
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/agent-shadow" init
+
+      - name: Build seal-shadow
+        run: cargo build --locked --release
+
+      - name: Create a test workspace
+        run: |
+          mkdir -p "$RUNNER_TEMP/seal-check"
+          echo "WS=$RUNNER_TEMP/seal-check" >> "$GITHUB_ENV"
+
+      # Every check runs even if an earlier one fails; the summary decides.
+      - name: "seal-shadow on the host, shared network"
+        id: host_shared
+        continue-on-error: true
+        run: |
+          agent-shadow register "$WS"
+          bash scripts/check-agent-shadow.sh "$WS"
+
+      - name: "seal-shadow on the host, isolated network"
+        id: host_isolated
+        continue-on-error: true
+        run: |
+          agent-shadow register --isolated "$WS"
+          bash scripts/check-agent-shadow.sh "$WS" --isolated
+
+      - name: "seal-shadow in a container, shared network"
+        id: container_shared
+        continue-on-error: true
+        run: |
+          agent-shadow register "$WS"
+          bash scripts/check-agent-shadow.sh "$WS" --relay-in-container
+
+      - name: "seal-shadow in a container, isolated network"
+        id: container_isolated
+        continue-on-error: true
+        run: |
+          agent-shadow register --isolated "$WS"
+          bash scripts/check-agent-shadow.sh "$WS" --isolated --relay-in-container
+
+      # seal-shadow on the host cannot work with rootless Podman (its networks
+      # have no address on the host), so only those two results are allowed
+      # to fail; every other failure fails the job.
+      - name: Summary
+        if: always()
+        env:
+          HOST_SHARED: ${{ steps.host_shared.outcome }}
+          HOST_ISOLATED: ${{ steps.host_isolated.outcome }}
+          CONTAINER_SHARED: ${{ steps.container_shared.outcome }}
+          CONTAINER_ISOLATED: ${{ steps.container_isolated.outcome }}
+        run: |
+          {
+            echo "### ${AGENT_SHADOW_ENGINE}"
+            echo
+            echo "| seal-shadow runs | Shared network | Isolated network |"
+            echo "| :--- | :--- | :--- |"
+            echo "| on the host | ${HOST_SHARED} | ${HOST_ISOLATED} |"
+            echo "| in a container | ${CONTAINER_SHARED} | ${CONTAINER_ISOLATED} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          bad=0
+          for result in "$CONTAINER_SHARED" "$CONTAINER_ISOLATED"; do
+            [ "$result" = success ] || bad=1
+          done
+          if [ "$AGENT_SHADOW_ENGINE" = docker ]; then
+            for result in "$HOST_SHARED" "$HOST_ISOLATED"; do
+              [ "$result" = success ] || bad=1
+            done
+          fi
+          exit "$bad"
