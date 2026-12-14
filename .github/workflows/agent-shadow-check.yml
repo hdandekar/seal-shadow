@@ -6,11 +6,6 @@ name: agent-shadow check
 # Manual only: seal-shadow's own CI does not depend on agent-shadow.
 on:
   workflow_dispatch:
-    inputs:
-      agent_shadow_ref:
-        description: agent-shadow branch, tag or commit to test with
-        default: main
-        type: string
 
 permissions:
   contents: read
@@ -36,7 +31,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: hdandekar/agent-shadow
-          ref: ${{ inputs.agent_shadow_ref || 'main' }}
+          ref: main
           path: agent-shadow
 
       # Same setup as agent-shadow's own Linux CI.
