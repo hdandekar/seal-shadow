@@ -502,7 +502,7 @@
           <div id="new-tpl-box" class="hidden" style="margin-top: 0.65rem;">
             <p class="muted">Define a reusable service template with one or more headers.</p>
             <label for="new-tpl-name">Template name</label>
-            <input id="new-tpl-name" placeholder="e.g. GitHub Enterprise">
+            <input id="new-tpl-name" placeholder="e.g. Datadog">
             <label for="new-tpl-url">Base URL</label>
             <input id="new-tpl-url" placeholder="https://api.github.com">
             <div class="row" style="justify-content: space-between; margin-top: 0.75rem;">
@@ -529,12 +529,18 @@
             </div>
             <div>
               <label for="token-label">Token label</label>
-              <input id="token-label" placeholder="e.g. github-enterprise-dev">
+              <input id="token-label" placeholder="e.g. datadog-dev">
             </div>
             <div>
               <label for="issued-to">Issued to (comma-separated)</label>
               <input id="issued-to" placeholder="e.g. alice@co.com, bob@co.com">
             </div>
+          </div>
+
+          <div id="basic-user-box" class="hidden">
+            <label for="basic-user">Username / email (optional)</label>
+            <input id="basic-user" autocomplete="off" placeholder="e.g. alice@co.com">
+            <p class="muted">This service uses Basic auth: your app sends <span class="mono">username:shd_...</span>. If you enter the username here, the proxy refuses the token when it arrives with any other username.</p>
           </div>
 
           <div class="row" style="justify-content: space-between; margin-top: 0.9rem;">
@@ -815,12 +821,41 @@
 </aside>
 
 <script>
+  // Built-in service templates. They live only in this page; the store keeps
+  // the templates you save yourself.
+  const BUILTIN_TEMPLATES = [
+    { id: "builtin-anthropic", name: "Anthropic", upstream_url: "https://api.anthropic.com",
+      headers: [{ name: "x-api-key", placeholder: "sk-ant-..." }] },
+    { id: "builtin-openai", name: "OpenAI", upstream_url: "https://api.openai.com/v1",
+      headers: [{ name: "Authorization", placeholder: "sk-... (or Bearer sk-...)" }] },
+    { id: "builtin-gemini", name: "Google Gemini", upstream_url: "https://generativelanguage.googleapis.com",
+      headers: [{ name: "x-goog-api-key", placeholder: "AIza..." }] },
+    { id: "builtin-huggingface", name: "Hugging Face", upstream_url: "https://huggingface.co",
+      headers: [{ name: "Authorization", placeholder: "hf_... (or Bearer hf_...)" }] },
+    { id: "builtin-github", name: "GitHub", upstream_url: "https://api.github.com",
+      headers: [{ name: "Authorization", placeholder: "ghp_... / github_pat_... (or Bearer ...)" }] },
+    { id: "builtin-gitlab", name: "GitLab", upstream_url: "https://gitlab.com/api/v4",
+      headers: [{ name: "PRIVATE-TOKEN", placeholder: "glpat-..." }] },
+    { id: "builtin-jira", name: "Jira (Atlassian Cloud)", upstream_url: "",
+      url_hint: "https://<your-site>.atlassian.net", basic: true,
+      headers: [{ name: "Authorization", placeholder: "Atlassian API token (ATATT...)" }] },
+    { id: "builtin-datadog", name: "Datadog", upstream_url: "https://api.datadoghq.com",
+      headers: [
+        { name: "DD-API-KEY", placeholder: "Datadog API key" },
+        { name: "DD-APPLICATION-KEY", placeholder: "Datadog application key" },
+      ] },
+    { id: "builtin-stripe", name: "Stripe", upstream_url: "https://api.stripe.com",
+      headers: [{ name: "Authorization", placeholder: "sk_live_... / sk_test_... (or Bearer ...)" }] },
+    { id: "builtin-cloudflare", name: "Cloudflare", upstream_url: "https://api.cloudflare.com/client/v4",
+      headers: [{ name: "Authorization", placeholder: "API token (or Bearer ...)" }] },
+  ].map((t) => ({ ...t, builtin: true }));
+
   const state = {
     adminToken: "",
     overview: null,
     sessionPrivateKey: null,
     activeTab: "setup",
-    selectedTplId: "builtin-github-enterprise",
+    selectedTplId: "builtin-anthropic",
     createHeaders: [],
     editHeaders: [],
     newTplHeaders: [{ name: "Authorization", placeholder: "e.g. Bearer ghp_..." }],
@@ -1083,7 +1118,7 @@
 
     renderTemplates(store.templates || []);
     if (!state.createHeaders.length) {
-      const templates = store.templates || [];
+      const templates = [...BUILTIN_TEMPLATES, ...(store.templates || [])];
       const chosen = templates.find((t) => t.id === state.selectedTplId) || templates[0];
       if (chosen) applyTemplate(chosen, false);
     }
@@ -1144,6 +1179,9 @@
   function applyTemplate(tpl, rerender = true) {
     state.selectedTplId = tpl.id;
     $("service-url").value = tpl.upstream_url || "";
+    $("service-url").placeholder = tpl.url_hint || "https://api.github.com";
+    $("basic-user").value = "";
+    $("basic-user-box").classList.toggle("hidden", !tpl.basic);
     state.createHeaders = templateHeadersFor(tpl).map((h) => ({
       name: h.name,
       placeholder: h.placeholder || "Exact header value (e.g. Bearer ...)",
@@ -1160,6 +1198,7 @@
     const list = $("tpl-list");
     list.innerHTML = "";
     const all = [
+      ...BUILTIN_TEMPLATES,
       ...templates,
       {
         id: "custom",
@@ -1176,7 +1215,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `tpl-item ${state.selectedTplId === t.id ? "active" : ""}`;
-      btn.innerHTML = `<div class="tpl-name">${esc(t.name)}</div><div class="tpl-url">${esc(t.upstream_url || "Enter any URL")} (${esc(hdrs)})</div>`;
+      btn.innerHTML = `<div class="tpl-name">${esc(t.name)}</div><div class="tpl-url">${esc(t.upstream_url || t.url_hint || "Enter any URL")} (${esc(hdrs)})</div>`;
       btn.addEventListener("click", () => applyTemplate(t));
       row.appendChild(btn);
       if (!t.builtin) {
@@ -1424,10 +1463,14 @@
       .join("\n");
   }
 
-  function buildCurlSnippet(items) {
+  function buildCurlSnippet(items, basicUser) {
     const relayHost = computeRelayHost(state.overview && state.overview.relay_listen);
     const curlHeaders = (items || [])
-      .map((item) => `  -H "${item.name}: ${item.token}"`)
+      .map((item) =>
+        basicUser && item.name.toLowerCase() === "authorization"
+          ? `  -u "${basicUser}:${item.token}"`
+          : `  -H "${item.name}: ${item.token}"`
+      )
       .join(" \\\n");
     return `# Send to the proxy URL; keep any scheme (Bearer / Token) your app uses if not baked into the secret\ncurl \\\n${curlHeaders} \\\n  http://${relayHost}/...`;
   }
@@ -1492,7 +1535,7 @@
       $("copy-share-env-btn").classList.remove("hidden");
       $("copy-share-curl-btn").classList.remove("hidden");
       renderTokenBlocks("share-tokens-list", tokens);
-      $("share-curl-box").textContent = buildCurlSnippet(tokens);
+      $("share-curl-box").textContent = buildCurlSnippet(tokens, grant.basic_user);
     } else {
       state.lastSharedBatch = [];
       $("share-available").classList.add("hidden");
@@ -1887,6 +1930,7 @@
 
   $("reset-create-form-btn").addEventListener("click", () => {
     $("token-label").value = "";
+    $("basic-user").value = "";
     $("issued-to").value = "";
     state.createHeaders.forEach((h) => {
       h.value = "";
@@ -1920,6 +1964,9 @@
           label,
           issued_to: users,
           headers,
+          basic_user: $("basic-user-box").classList.contains("hidden")
+            ? null
+            : $("basic-user").value.trim() || null,
         },
       });
       state.createHeaders.forEach((h) => {
@@ -1935,7 +1982,7 @@
       }
       state.lastGeneratedBatch = generated;
       renderTokenBlocks("pseudo-tokens-list", generated);
-      $("usage-example-box").textContent = buildCurlSnippet(generated);
+      $("usage-example-box").textContent = buildCurlSnippet(generated, res.grant && res.grant.basic_user);
       $("token-output").classList.remove("hidden");
       $("token-output").scrollIntoView({ behavior: "smooth", block: "nearest" });
       await refreshOverview();

@@ -388,7 +388,22 @@ class SealShadowE2E(unittest.TestCase):
         self.assertIsNone(headers.get("Content-Length"))
 
     def test_basic_auth_substitution_and_mismatch(self):
-        basic_token = self.seal("jira-secret", basic_user="dev@example.com")
+        # Created the way the web page's Jira template does it.
+        status, _, created = self.api_call(
+            self.ui_base,
+            self.admin_token,
+            "POST",
+            "grants",
+            {
+                "public_key": self.public_key,
+                "url": self.upstream_base,
+                "headers": [{"name": "Authorization", "secret": "jira-secret"}],
+                "basic_user": "dev@example.com",
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(created["grant"]["basic_user"], "dev@example.com")
+        basic_token = created["tokens"][0]["token"]
         credentials = base64.b64encode(
             f"dev@example.com:{basic_token}".encode()
         ).decode()
@@ -650,11 +665,11 @@ class SealShadowE2E(unittest.TestCase):
                 {
                     "public_key": generated["public_key"],
                     "url": self.upstream_base,
-                    "label": "alice-github",
+                    "label": "alice-datadog",
                     "issued_to": ["alice@example.com"],
                     "headers": [
-                        {"name": "Authorization", "secret": "Token persisted-secret"},
-                        {"name": "X-Enterprise-Id", "secret": "ent-42"},
+                        {"name": "DD-API-KEY", "secret": "persisted-api-key"},
+                        {"name": "DD-APPLICATION-KEY", "secret": "persisted-app-key"},
                     ],
                 },
             )
@@ -699,18 +714,18 @@ class SealShadowE2E(unittest.TestCase):
         try:
             wait_for_http(proxy_url + "/_seal-shadow/health", proxy_proc)
             status, _, body = http_request(
-                proxy_url + "/api/v4/projects",
+                proxy_url + "/api/v1/validate",
                 headers={
-                    "Authorization": tokens[0]["token"],
-                    "X-Enterprise-Id": tokens[1]["token"],
+                    "DD-API-KEY": tokens[0]["token"],
+                    "DD-APPLICATION-KEY": tokens[1]["token"],
                 },
             )
             self.assertEqual(status, 200)
             received = MockUpstreamHandler.received
+            self.assertEqual(received["headers"]["dd-api-key"], "persisted-api-key")
             self.assertEqual(
-                received["headers"]["authorization"], "Token persisted-secret"
+                received["headers"]["dd-application-key"], "persisted-app-key"
             )
-            self.assertEqual(received["headers"]["x-enterprise-id"], "ent-42")
         finally:
             terminate_process(proxy_proc)
 
@@ -748,8 +763,8 @@ class SealShadowE2E(unittest.TestCase):
             )
             self.assertEqual(status, 200)
             response = http_request(
-                relay_base2 + "/api/v4/projects",
-                headers={"Authorization": tokens[0]["token"]},
+                relay_base2 + "/api/v1/validate",
+                headers={"DD-API-KEY": tokens[0]["token"]},
             )
             self.assert_ingress_error(response, "token-revoked", 401)
         finally:
