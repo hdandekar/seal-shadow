@@ -1103,7 +1103,7 @@ async fn rotate_grant(
             Json(json!({"error": "grant not found"})),
         )
     })?;
-    let mut pairs = Vec::with_capacity(request.headers.len());
+    let mut pairs = Vec::new();
     for h in request.headers {
         let name = h.name.trim().to_string();
         if name.is_empty() {
@@ -1472,8 +1472,7 @@ async fn run_test_inspect(
         parsed_lines.push(format!("{header_name}: {header_val}"));
     }
 
-    let target_host = relay_loopback_target(state.relay_listen);
-    let target_url = format!("http://{target_host}{path}");
+    let target_url = relay_test_url(state.relay_listen, &path)?;
     let sent_in = format!("{method_str} {target_url}\n{}", parsed_lines.join("\n"));
 
     let active_prefix = prefix_from_tag(&state.store.token_tag().await);
@@ -1561,7 +1560,7 @@ async fn run_test_inspect(
     let started = Instant::now();
     let response = state
         .test_client
-        .request(method, &target_url)
+        .request(method, target_url)
         .headers(headers)
         .send()
         .await
@@ -1664,12 +1663,11 @@ async fn run_test_request(
         }
     }
 
-    let target_host = relay_loopback_target(state.relay_listen);
-    let target_url = format!("http://{target_host}{path}");
+    let target_url = relay_test_url(state.relay_listen, &path)?;
 
     let mut builder = state
         .test_client
-        .request(method, &target_url)
+        .request(method, target_url)
         .headers(headers);
     if let Some(body) = request.body.filter(|b| !b.is_empty()) {
         if let Some(ct) = request
@@ -1723,6 +1721,30 @@ async fn run_test_request(
         "body": body_text,
         "truncated": truncated,
     })))
+}
+
+/// The URL a test request is sent to: always the local relay, whatever the
+/// path. The parsed host and port are checked so that no path can turn the
+/// request into one for another server.
+fn relay_test_url(
+    relay_listen: SocketAddr,
+    path: &str,
+) -> Result<reqwest::Url, (StatusCode, Json<Value>)> {
+    let target = relay_loopback_target(relay_listen);
+    let url = reqwest::Url::parse(&format!("http://{target}{path}"))
+        .map_err(|_| bad_request("invalid test request path"))?;
+    let expected_host = match target.ip() {
+        IpAddr::V4(ip) => ip.to_string(),
+        IpAddr::V6(ip) => format!("[{ip}]"),
+    };
+    if url.host_str() != Some(expected_host.as_str())
+        || url.port_or_known_default() != Some(target.port())
+    {
+        return Err(bad_request(
+            "test request path must start with '/' and target the local relay",
+        ));
+    }
+    Ok(url)
 }
 
 fn normalize_test_path(raw: &str) -> Result<String, (StatusCode, Json<Value>)> {

@@ -1670,12 +1670,8 @@ fn get_or_create_salt(conn: &Connection) -> Result<[u8; 32], String> {
         })
         .optional()
         .map_err(|e| e.to_string())?;
-    if let Some(bytes) = existing
-        && bytes.len() == 32
-    {
-        let mut arr = [0u8; 32];
-        arr.copy_from_slice(&bytes);
-        return Ok(arr);
+    if let Some(salt) = existing.and_then(|bytes| <[u8; 32]>::try_from(bytes).ok()) {
+        return Ok(salt);
     }
     let salt = random_salt();
     conn.execute(

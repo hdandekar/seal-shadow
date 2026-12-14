@@ -107,9 +107,16 @@ cargo build --release
 
 The binary is `target/release/seal-shadow`.
 
-Tagged releases (`v*`) are built for Linux x86_64 and aarch64. Each GitHub
-release includes a compressed archive with the binary, README, and license,
-plus a SHA-256 checksum file.
+Each [GitHub release](https://github.com/hdandekar/seal-shadow/releases) has a
+`.tar.gz` archive per platform with the binary, README and license:
+
+| Platform | Archive |
+| --- | --- |
+| Linux x86_64 | `seal-shadow-<version>-x86_64-linux.tar.gz` |
+| Linux arm64 | `seal-shadow-<version>-aarch64-linux.tar.gz` |
+| macOS (Apple silicon) | `seal-shadow-<version>-aarch64-macos.tar.gz` |
+| Windows x86_64 | `seal-shadow-<version>-x86_64-windows.tar.gz` |
+| Windows arm64 | `seal-shadow-<version>-aarch64-windows.tar.gz` |
 
 ## Quickstart
 
@@ -354,11 +361,11 @@ python3 tests/e2e.py
 The `test-ssrf-bypass` feature exists only to let the test daemon connect to a
 loopback mock API. Do not enable it for production builds.
 
-To publish a release, first push a version tag such as `v0.1.0`, then run the
-Release workflow from the `main` branch in GitHub Actions and enter that
-existing tag. The workflow runs the Rust and Python tests before building
-release binaries and creating a GitHub release. Pull requests run tests but do
-not publish artifacts.
+To publish a release, run the Release workflow from the `main` branch in
+GitHub Actions and enter a version tag such as `v0.1.1`. The workflow creates
+the tag on `main` (or uses it, if it already points at `main`), runs the Rust
+and Python tests, builds the release binaries and creates a GitHub release.
+Pull requests run tests but do not publish artifacts.
 
 ## License
 
