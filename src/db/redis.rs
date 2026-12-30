@@ -126,8 +126,9 @@ async fn handle(
         let why = Rejection::UpstreamAuth(String::from_utf8_lossy(error).into_owned());
         return refusal(client.get_mut(), Some(&state), Some(&accepted), why).await;
     }
-    client.get_mut().write_all(&line).await?;
-    client.get_mut().write_all(b"\r\n").await?;
+    let mut reply = line;
+    reply.extend_from_slice(b"\r\n");
+    client.get_mut().write_all(&reply).await?;
 
     // Pass on anything either side already sent that is still buffered.
     let pending_from_client = client.buffer().to_vec();

@@ -363,7 +363,10 @@ class DatabaseRelayE2E(DatabaseServers):
         # Older redis-cli versions send that URL as AUTH with an empty user.
         with socket.create_connection(("127.0.0.1", self.redis_relay), timeout=5) as conn:
             conn.sendall(b"*3\r\n$4\r\nAUTH\r\n$0\r\n\r\n$%d\r\n%s\r\n" % (len(token), token.encode()))
-            self.assertEqual(conn.recv(100), b"+OK\r\n")
+            reply = b""
+            while not reply.endswith(b"\r\n") and (chunk := conn.recv(100)):
+                reply += chunk
+            self.assertEqual(reply, b"+OK\r\n")
 
     def test_redis_acl_user_with_hello_3(self):
         token, _ = self.grant(self.redis_url(), "alice-secret", "alice")
