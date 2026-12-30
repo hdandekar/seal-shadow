@@ -1463,9 +1463,11 @@
   }
 
   function suggestedTestPath(upstreamUrl) {
-    const u = (upstreamUrl || "").toLowerCase();
-    if (u.includes("github.com") || u.includes("gitlab.com")) return "/user";
-    if (u.includes("openai.com")) return "/models";
+    let host = "";
+    try { host = new URL(upstreamUrl).hostname.toLowerCase(); } catch {}
+    const on = (domain) => host === domain || host.endsWith("." + domain);
+    if (on("github.com") || on("gitlab.com")) return "/user";
+    if (on("openai.com")) return "/models";
     return "/";
   }
 
