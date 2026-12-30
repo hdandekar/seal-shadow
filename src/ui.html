@@ -538,13 +538,13 @@
           </div>
 
           <div id="basic-user-box" class="hidden">
-            <label for="basic-user">Username / email (optional)</label>
+            <label for="basic-user" id="basic-user-label">Username / email (optional)</label>
             <input id="basic-user" autocomplete="off" placeholder="e.g. alice@co.com">
-            <p class="muted">This service uses Basic auth: your app sends <span class="mono">username:shd_...</span>. If you enter the username here, the proxy refuses the token when it arrives with any other username.</p>
+            <p class="muted" id="basic-user-help">This service uses Basic auth: your app sends <span class="mono">username:shd_...</span>. If you enter the username here, the proxy refuses the token when it arrives with any other username.</p>
           </div>
 
           <div class="row" style="justify-content: space-between; margin-top: 0.9rem;">
-            <label style="margin: 0;">Headers injected by proxy</label>
+            <label style="margin: 0;" id="headers-label">Headers injected by proxy</label>
             <button type="button" class="sm" id="add-create-header-btn">+ Add header</button>
           </div>
           <div id="create-headers-list" style="margin-top: 0.45rem;"></div>
@@ -848,6 +848,12 @@
       headers: [{ name: "Authorization", placeholder: "sk_live_... / sk_test_... (or Bearer ...)" }] },
     { id: "builtin-cloudflare", name: "Cloudflare", upstream_url: "https://api.cloudflare.com/client/v4",
       headers: [{ name: "Authorization", placeholder: "API token (or Bearer ...)" }] },
+    { id: "builtin-postgres", name: "PostgreSQL", upstream_url: "", kind: "postgres",
+      url_hint: "postgres://db-host:5432/mydb?sslmode=verify-full",
+      headers: [{ name: "password", placeholder: "Database password" }] },
+    { id: "builtin-redis", name: "Redis", upstream_url: "", kind: "redis",
+      url_hint: "rediss://redis-host:6379",
+      headers: [{ name: "password", placeholder: "Redis password" }] },
   ].map((t) => ({ ...t, builtin: true }));
 
   const state = {
@@ -1181,7 +1187,13 @@
     $("service-url").value = tpl.upstream_url || "";
     $("service-url").placeholder = tpl.url_hint || "https://api.github.com";
     $("basic-user").value = "";
-    $("basic-user-box").classList.toggle("hidden", !tpl.basic);
+    const db = tpl.kind ? DB_FORM[tpl.kind] : null;
+    $("basic-user-box").classList.toggle("hidden", !tpl.basic && !db);
+    $("basic-user-label").textContent = db ? db.userLabel : "Username / email (optional)";
+    if (db) $("basic-user-help").textContent = db.help;
+    else $("basic-user-help").innerHTML = BASIC_AUTH_HELP;
+    $("headers-label").textContent = db ? "Password (sealed into the token)" : "Headers injected by proxy";
+    $("add-create-header-btn").classList.toggle("hidden", Boolean(db));
     state.createHeaders = templateHeadersFor(tpl).map((h) => ({
       name: h.name,
       placeholder: h.placeholder || "Exact header value (e.g. Bearer ...)",
@@ -1457,7 +1469,55 @@
     return "/";
   }
 
-  function buildEnvLines(items) {
+  // Database tokens: the app connects to the relay's database port with the
+  // token as its password.
+  const DB_FORM = {
+    postgres: {
+      userLabel: "Database user",
+      help: "Your app connects to seal-shadow's PostgreSQL port as this user, with the token as its password. The token works only for this user and this database.",
+    },
+    redis: {
+      userLabel: "Redis user (optional; empty means the default user)",
+      help: "Your app sends AUTH to seal-shadow's Redis port with the token as its password. If you enter a user, the token works only for that user.",
+    },
+  };
+  const BASIC_AUTH_HELP = document.getElementById("basic-user-help").innerHTML;
+
+  function dbKind(url) {
+    const m = /^(postgres|postgresql|redis|rediss):/i.exec(url || "");
+    if (!m) return null;
+    return m[1].toLowerCase().startsWith("redis") ? "redis" : "postgres";
+  }
+
+  function dbConnectionUrl(grant, token) {
+    const kind = dbKind(grant && grant.upstream_url);
+    const listen = kind && state.overview && state.overview.db_listen && state.overview.db_listen[kind];
+    if (!listen || !token) return null;
+    const host = computeRelayHost(listen);
+    const user = grant.basic_user ? encodeURIComponent(grant.basic_user) : "";
+    if (kind === "postgres") {
+      let db = "";
+      try { db = new URL(grant.upstream_url).pathname.replace(/^\//, ""); } catch {}
+      return `postgresql://${user}:${token}@${host}/${db || user}?sslmode=disable`;
+    }
+    return `redis://${user}:${token}@${host}`;
+  }
+
+  function usageSnippet(items, grant) {
+    const kind = dbKind(grant && grant.upstream_url);
+    if (!kind) return buildCurlSnippet(items, grant && grant.basic_user);
+    const url = dbConnectionUrl(grant, items && items[0] && items[0].token);
+    if (!url) {
+      const flag = kind === "postgres" ? "--pg-listen" : "--redis-listen";
+      return `# Start seal-shadow with ${flag} to connect with this token.`;
+    }
+    return `# Connect to seal-shadow with the token as the password\n${url}`;
+  }
+
+  function buildEnvLines(items, grant) {
+    const kind = dbKind(grant && grant.upstream_url);
+    const url = kind && dbConnectionUrl(grant, items && items[0] && items[0].token);
+    if (url) return `${kind === "postgres" ? "DATABASE_URL" : "REDIS_URL"}=${url}`;
     return (items || [])
       .map((item) => `${item.name.toUpperCase().replace(/[^A-Z0-9]/g, "_")}=${item.token}`)
       .join("\n");
@@ -1535,7 +1595,8 @@
       $("copy-share-env-btn").classList.remove("hidden");
       $("copy-share-curl-btn").classList.remove("hidden");
       renderTokenBlocks("share-tokens-list", tokens);
-      $("share-curl-box").textContent = buildCurlSnippet(tokens, grant.basic_user);
+      state.lastSharedGrant = grant;
+      $("share-curl-box").textContent = usageSnippet(tokens, grant);
     } else {
       state.lastSharedBatch = [];
       $("share-available").classList.add("hidden");
@@ -1577,6 +1638,10 @@
   async function openInspector(grant, dTab = "share") {
     $("drawer-backdrop").classList.remove("hidden");
     $("token-drawer").classList.remove("hidden");
+    // The upstream test sends HTTP requests; database tokens are tested by connecting.
+    const isDb = Boolean(dbKind(grant.upstream_url));
+    document.querySelector('[data-drawer-tab="test"]').classList.toggle("hidden", isDb);
+    if (isDb && dTab === "test") dTab = "share";
     switchDrawerTab(dTab);
     await populateInspectorData(grant, true);
     renderTokens(combinedGrants());
@@ -1982,7 +2047,8 @@
       }
       state.lastGeneratedBatch = generated;
       renderTokenBlocks("pseudo-tokens-list", generated);
-      $("usage-example-box").textContent = buildCurlSnippet(generated, res.grant && res.grant.basic_user);
+      state.lastGeneratedGrant = res.grant;
+      $("usage-example-box").textContent = usageSnippet(generated, res.grant);
       $("token-output").classList.remove("hidden");
       $("token-output").scrollIntoView({ behavior: "smooth", block: "nearest" });
       await refreshOverview();
@@ -1991,7 +2057,7 @@
   );
 
   $("copy-all-tokens-btn").addEventListener("click", () => {
-    const lines = buildEnvLines(state.lastGeneratedBatch);
+    const lines = buildEnvLines(state.lastGeneratedBatch, state.lastGeneratedGrant);
     if (lines) copyText(lines, "Copied tokens as .env entries.");
   });
   $("copy-create-curl-btn").addEventListener("click", () => {
@@ -2038,7 +2104,7 @@
   });
 
   $("copy-share-env-btn").addEventListener("click", () => {
-    const lines = buildEnvLines(state.lastSharedBatch);
+    const lines = buildEnvLines(state.lastSharedBatch, state.lastSharedGrant);
     if (lines) copyText(lines, "Copied tokens as .env entries.");
   });
   $("copy-share-curl-btn").addEventListener("click", () => {
@@ -2140,6 +2206,7 @@
         state.sessionTokensByGrant[res.grant.grant_id] = rotated;
       }
       state.lastRotatedBatch = rotated;
+      state.lastRotatedGrant = res.grant;
       renderTokenBlocks("rotated-tokens-list", rotated);
       $("rotated-output").classList.remove("hidden");
       await refreshOverview();
@@ -2153,10 +2220,13 @@
     })
   );
   $("copy-rotated-btn").addEventListener("click", () => {
-    const lines = buildEnvLines(state.lastRotatedBatch);
+    const lines = buildEnvLines(state.lastRotatedBatch, state.lastRotatedGrant);
     if (lines) copyText(lines, "Copied rotated tokens as .env entries.");
   });
-  $("test-rotated-btn").addEventListener("click", () => switchDrawerTab("test"));
+  $("test-rotated-btn").addEventListener("click", () => {
+    const g = combinedGrants().find((x) => x.grant_id === state.inspectingGrantId);
+    switchDrawerTab(g && dbKind(g.upstream_url) ? "share" : "test");
+  });
 
   $("reconcile-usage-btn").addEventListener("click", () =>
     runAction(async () => {

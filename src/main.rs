@@ -1,6 +1,7 @@
 use clap::Parser;
 use seal_shadow::{
     crypto::generate_admin_token,
+    db::{DEFAULT_PG_LISTEN, DEFAULT_REDIS_LISTEN, DbConfig, IpRange},
     store::{Store, resolve_data_dir, resolve_db_key},
     ui::{UiConfig, serve_proxy_only, serve_with_store},
 };
@@ -43,6 +44,21 @@ struct Cli {
     /// Run only the proxy listener using an already-configured encrypted store.db (no Admin UI)
     #[arg(long, default_value_t = false)]
     proxy_only: bool,
+
+    /// Start the PostgreSQL relay, on 127.0.0.1:6432 or the address given
+    /// (off unless set)
+    #[arg(long, value_name = "ADDR:PORT", num_args = 0..=1, default_missing_value = DEFAULT_PG_LISTEN)]
+    pg_listen: Option<std::net::SocketAddr>,
+
+    /// Start the Redis relay, on 127.0.0.1:6380 or the address given (off
+    /// unless set)
+    #[arg(long, value_name = "ADDR:PORT", num_args = 0..=1, default_missing_value = DEFAULT_REDIS_LISTEN)]
+    redis_listen: Option<std::net::SocketAddr>,
+
+    /// Private or local address range database tokens may connect to, e.g.
+    /// 127.0.0.1/32 or 10.0.0.0/8 (repeatable; public addresses need nothing)
+    #[arg(long = "allow-db-destination", value_name = "CIDR")]
+    allow_db_destination: Vec<IpRange>,
 }
 
 #[tokio::main]
@@ -68,6 +84,17 @@ async fn run() -> Result<(), String> {
             .map(|v| !v.trim().is_empty())
             .unwrap_or(false);
     let resolved_dir = resolve_data_dir(cli.data_dir, cli.ephemeral);
+    if resolved_dir.is_none() && !cli.ephemeral {
+        if db_key.is_some() || cli.proxy_only {
+            return Err(
+                "cannot find a data directory (HOME and LOCALAPPDATA are unset); pass --data-dir"
+                    .to_string(),
+            );
+        }
+        eprintln!(
+            "seal-shadow: warning: cannot find a data directory (HOME and LOCALAPPDATA are unset); running without disk persistence. Pass --data-dir to keep data."
+        );
+    }
     let store = match Store::open_with_key(resolved_dir, db_key.as_deref().map(|s| s.as_str())) {
         Ok(store) => store,
         Err(err) if !has_explicit_dir && !cli.ephemeral && db_key.is_none() && !cli.proxy_only => {
@@ -81,8 +108,14 @@ async fn run() -> Result<(), String> {
         store.set_token_tag(Some(&tag_val)).await?;
     }
 
+    let db = DbConfig {
+        postgres_listen: cli.pg_listen,
+        redis_listen: cli.redis_listen,
+        allowed_destinations: cli.allow_db_destination,
+    };
+
     if cli.proxy_only {
-        return serve_proxy_only(cli.relay_listen, store).await;
+        return serve_proxy_only(cli.relay_listen, store, db).await;
     }
 
     let (admin_token, ephemeral_admin_token) =
@@ -94,6 +127,7 @@ async fn run() -> Result<(), String> {
             admin_token,
             allow_remote_ui: cli.allow_remote_ui,
             ephemeral_admin_token,
+            db,
         },
         store,
     )

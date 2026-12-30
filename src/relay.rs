@@ -200,6 +200,12 @@ impl RelayState {
         Some(PreDispatchGuard(self.pre_dispatch.clone()))
     }
 
+    /// Fires when the relay is force-locked (`SIGUSR2`), so open streams and
+    /// database sessions can close.
+    pub(crate) fn subscribe_force_cancel(&self) -> watch::Receiver<bool> {
+        self.force_cancel.subscribe()
+    }
+
     pub async fn lifecycle_name(&self) -> &'static str {
         match *self.lifecycle.read().await {
             Lifecycle::Unlocked => "unlocked",
@@ -566,6 +572,14 @@ async fn relay_inner(
                 return Err(ingress_error("token-expired", StatusCode::UNAUTHORIZED));
             }
         }
+    }
+
+    // Database tokens only work on their own listeners.
+    if envelopes
+        .iter()
+        .any(|(_, env)| !(env.url.starts_with("http://") || env.url.starts_with("https://")))
+    {
+        return Err(ingress_error("wrong-protocol", StatusCode::BAD_REQUEST));
     }
 
     // The secret is substituted wherever its token appears, so every

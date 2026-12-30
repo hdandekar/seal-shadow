@@ -2,12 +2,21 @@
 
 use super::*;
 
+/// Checks an upstream URL and returns it normalised, its host, and its
+/// database protocol (`None` for HTTP).
 pub(super) async fn validate_and_normalize_upstream(
+    state: &UiState,
     raw_url: &str,
-) -> Result<(String, String), (StatusCode, Json<Value>)> {
+) -> Result<(String, String, Option<DbProtocol>), (StatusCode, Json<Value>)> {
     let parsed = reqwest::Url::parse(raw_url).map_err(|_| bad_request("invalid upstream URL"))?;
+    if let Some(protocol) = DbProtocol::from_scheme(parsed.scheme()) {
+        let (url, host) = validate_database_url(state, parsed, protocol).await?;
+        return Ok((url, host, Some(protocol)));
+    }
     if parsed.scheme() != "http" && parsed.scheme() != "https" {
-        return Err(bad_request("upstream URL must use http or https"));
+        return Err(bad_request(
+            "upstream URL must use http, https, postgres, redis or rediss",
+        ));
     }
     let host = parsed
         .host_str()
@@ -28,7 +37,47 @@ pub(super) async fn validate_and_normalize_upstream(
     envelope_url.set_query(None);
     envelope_url.set_fragment(None);
     let normalized_url = envelope_url.as_str().trim_end_matches('/').to_string();
-    Ok((normalized_url, host))
+    Ok((normalized_url, host, None))
+}
+
+/// A database URL is kept with only its TLS settings; the user goes in the
+/// username field and the password is the secret, never in the URL.
+async fn validate_database_url(
+    state: &UiState,
+    mut url: reqwest::Url,
+    protocol: DbProtocol,
+) -> Result<(String, String), (StatusCode, Json<Value>)> {
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(bad_request(
+            "leave the user and password out of the database URL: enter the user as the username and the password as the secret",
+        ));
+    }
+    let host = url
+        .host_str()
+        .filter(|h| !h.is_empty())
+        .ok_or_else(|| bad_request("the database URL needs a host"))?
+        .to_string();
+    if protocol == DbProtocol::Postgres && url.path().trim_matches('/').contains('/') {
+        return Err(bad_request(
+            "the PostgreSQL URL path must be a single database name",
+        ));
+    }
+    let kept: Vec<(String, String)> = url
+        .query_pairs()
+        .filter(|(k, _)| k == "sslmode" || k == "sslrootcert")
+        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+        .collect();
+    if kept.is_empty() {
+        url.set_query(None);
+    } else {
+        url.query_pairs_mut().clear().extend_pairs(&kept);
+    }
+    url.set_fragment(None);
+    TlsSettings::from_url(&url).map_err(|e| bad_request(&e))?;
+    crate::db::resolve_destination(&state.db, &url, protocol)
+        .await
+        .map_err(|e| bad_request(&e))?;
+    Ok((url.as_str().trim_end_matches('/').to_string(), host))
 }
 
 /// Normalises a header name a token is bound to; the relay compares it
@@ -116,7 +165,22 @@ pub(super) async fn seal_key(
         return Err(bad_request("upstream key cannot be empty"));
     }
 
-    let (normalized_url, host) = validate_and_normalize_upstream(&request.url).await?;
+    let (normalized_url, host, database) =
+        validate_and_normalize_upstream(&state, &request.url).await?;
+    if database.is_some()
+        && (request.header.is_some() || !request.methods.is_empty() || !request.paths.is_empty())
+    {
+        return Err(bad_request(
+            "header, methods and paths do not apply to database tokens",
+        ));
+    }
+    let basic_user = request
+        .basic_user
+        .map(|u| u.trim().to_string())
+        .filter(|u| !u.is_empty());
+    if database == Some(DbProtocol::Postgres) && basic_user.is_none() {
+        return Err(bad_request("a PostgreSQL token needs the database user"));
+    }
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -141,7 +205,7 @@ pub(super) async fn seal_key(
         v: 1,
         url: normalized_url.clone(),
         secret: request.secret,
-        basic_user: request.basic_user,
+        basic_user,
         exp,
         grant_id: None,
         header,
@@ -217,7 +281,15 @@ pub(super) async fn build_sealed_grant(
             "at least one header with a secret value is required",
         ));
     }
-    let (normalized_url, host) = validate_and_normalize_upstream(url).await?;
+    let (normalized_url, host, database) = validate_and_normalize_upstream(state, url).await?;
+    if database.is_some() && headers_in.len() != 1 {
+        return Err(bad_request(
+            "a database token has exactly one secret: the password",
+        ));
+    }
+    if database == Some(DbProtocol::Postgres) && basic_user.is_none() {
+        return Err(bad_request("a PostgreSQL token needs the database user"));
+    }
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -250,7 +322,12 @@ pub(super) async fn build_sealed_grant(
             basic_user: basic_user.clone(),
             exp: None,
             grant_id: Some(grant_id.clone()),
-            header: Some(bound_header_name(&clean_name)?),
+            // Database tokens are a password, not a header value.
+            header: if database.is_some() {
+                None
+            } else {
+                Some(bound_header_name(&clean_name)?)
+            },
             methods: Vec::new(),
             paths: Vec::new(),
         };

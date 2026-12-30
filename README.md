@@ -1,14 +1,15 @@
 # seal-shadow
 
-`seal-shadow` is a local credential-brokering relay for HTTP APIs. It keeps an
-upstream API key out of application configuration and gives the application a
-sealed `shd_v1_...` capability instead. While the daemon is unlocked, it
-unseals that capability in memory, substitutes the real key into the request,
-and relays the request to its encrypted destination.
+`seal-shadow` keeps real secrets out of your apps' configuration: API keys for
+HTTP APIs, and PostgreSQL and Redis passwords. The app gets a sealed
+`shd_v1_...` token in place of each secret, and sends its requests (or opens
+its database connections) through seal-shadow, which swaps in the real secret
+and passes the traffic on. A leaked `.env` then holds only tokens that work
+nowhere else.
 
-The project is an early v1. A sealed token is a bearer capability: anyone who
-holds it can use it while the relay is unlocked, within the limits sealed into
-it (see [Limiting what a token can do](#limiting-what-a-token-can-do)).
+A token works like a password for seal-shadow: whoever has it and can reach
+seal-shadow can use it while seal-shadow is running, within the limits sealed
+into it. Keep lifetimes short and revoke tokens you no longer need.
 
 ## Security model
 
@@ -59,42 +60,18 @@ What is stored on disk (`store.db`, mode `0600`, skipped with `--ephemeral`):
 
 What it does **not** protect against:
 
-- **Misuse of a valid token.** Whoever has the token can call the API with it,
-  as far as its limits allow. Use short lifetimes, limits and revocation.
+- **Misuse of a valid token.** Whoever has the token and can reach the relay
+  can call the API with it, as far as its limits allow. Use short lifetimes,
+  limits and revocation.
 - **Anyone who can read the relay's memory or `store.db` with its
   passphrase.** That is the same as having the secrets.
 - **Secrets in compressed responses**, or a secret that an upstream changes
   before sending it back (for example, encoded differently).
+- **What a database session does after login.** A database token logs in as
+  its user; from then on the connection can run anything that user may. Give
+  each token a database user with only the rights it needs.
 
 Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
-
-## Limiting what a token can do
-
-`POST /api/seal` on the admin UI accepts optional limits, sealed into the token
-so they cannot be changed. The relay for `public_key` must be running:
-
-```json
-{
-  "public_key": "...",
-  "url": "https://api.github.com",
-  "secret": "github_pat_...",
-  "header": "Authorization",
-  "methods": ["GET"],
-  "paths": ["/repos/my-org/*/issues"],
-  "ttl": 3600
-}
-```
-
-- `header`: the only request header the token may be used in.
-- `methods`: allowed HTTP methods; any method when absent.
-- `paths`: allowed path patterns, relative to `url`. A pattern allows its own
-  path and everything below it; `*` matches one path segment. Any path when
-  absent. A request path containing an encoded `/` or `\` (`%2F`, `%5C`) is
-  refused for tokens with path limits.
-- `ttl`: lifetime in seconds.
-
-Tokens created with the web UI's multi-header form are bound to their header
-but do not have method or path limits yet.
 
 ## Build
 
@@ -108,7 +85,7 @@ cargo build --release
 The binary is `target/release/seal-shadow`.
 
 Each [GitHub release](https://github.com/hdandekar/seal-shadow/releases) has a
-`.tar.gz` archive per platform with the binary, README and license:
+`.tar.gz` archive per platform with the binary, README, USAGE and license:
 
 | Platform | Archive |
 | --- | --- |
@@ -135,53 +112,20 @@ Then:
 2. Open **Create Token**, pick a service template (or enter any URL/headers), and generate `shd_...` pseudo tokens.
 3. In your app, change the API base URL to the **Proxy URL** (`http://127.0.0.1:8081`) and swap the real secret for the pseudo token while keeping your normal header name and auth scheme (`Bearer `, `Token `, `Basic `, etc.).
 
-## CLI Options
-
-Pass any combination of these flags to `./seal-shadow`:
-
-| Flag | Default | Purpose |
-| --- | --- | --- |
-| `--ephemeral` | `false` | Run completely in memory; do not write `store.db` to disk |
-| `--listen <ADDR:PORT>` | `127.0.0.1:8082` | Admin UI listen address |
-| `--relay-listen <ADDR:PORT>` | `127.0.0.1:8081` | Proxy listen address used by apps |
-| `--allow-remote-ui` | `false` | Allow non-loopback `--listen` (e.g. `0.0.0.0`); place behind HTTPS/VPN |
-| `--key-env <ENV_VAR>` | unset | Name of the env var holding your passphrase to encrypt `store.db` at rest |
-| `--data-dir <PATH>` | `~/.local/share/seal-shadow` | Directory where `store.db` (`0600`) is stored |
-| `--tag <3CHARS>` | `v1` | Default 3-character token prefix (e.g. `--tag apl` → `shd_apl_...`) |
-| `--proxy-only` | `false` | Start only the proxy from an existing encrypted `store.db` (disables UI; `GET /_seal-shadow/health` + `SIGUSR1`/`SIGUSR2` lock) |
-
-Supported environment variables:
-- `SEAL_SHADOW_ADMIN_TOKEN`: Optional fixed bearer token (`>= 32` bytes) for UI login; if omitted, a random one-time token is generated and printed on startup.
-- `SEAL_SHADOW_KEY` / `SEAL_SHADOW_DB_KEY`: Default env vars checked for the `store.db` encryption passphrase when `--key-env` is not specified.
-- `SEAL_SHADOW_DATA_DIR`: Alternative to `--data-dir`.
-
-### Encrypting persisted data (`--key-env`)
-
-The `--key-env` passphrase is **not generated by `seal-shadow`**—you choose or generate it yourself (just like a database or vault password) and reuse the same passphrase on future runs:
-
-```sh
-# 1. Generate your own passphrase once and save it in your password manager / secrets store
-export MY_OWN_KEY="$(openssl rand -hex 32)"
-
-# 2. Run seal-shadow pointing --key-env to that variable name
-./seal-shadow --key-env MY_OWN_KEY
-```
-
-With `--key-env`, `seal-shadow` encrypts `store.db` (templates, issued pseudo tokens, wrapped proxy keypair, and daily usage stats) with ChaCha20-Poly1305. On subsequent restarts—or when deploying `./seal-shadow --key-env MY_OWN_KEY --proxy-only`—the same passphrase decrypts `store.db` and unlocks the proxy automatically. If the passphrase is lost, `store.db` cannot be decrypted.
-
-## Web UI overview
-
-- **Setup**: Set an optional 3-character token prefix (`shd_<tag>_...`), create/start keys in 1 click (or import a `.key`; tokens are signed with it, so a `.pub` alone cannot create tokens), and copy the Proxy URL.
-- **Create Token**: Service templates alongside multi-header token generation (`Service URL`, `Token label`, `Issued to` teammates) with exact header substitution and show/hide secret toggles.
-- **Tokens**: Searchable ledger with request counts and a slide-over **Token Inspector** to **Copy / Share** (`.env`, `curl`, quick `Issued to` edits), **Test Upstream**, **Edit / Rotate**, or **Revoke** (`401 token-revoked`).
-- **Usage**: Daily per-token request and error summary backed by SQLite daily reconciliation.
+For databases, encrypted storage that survives restarts, and all options, see
+[USAGE.md](USAGE.md).
 
 ## Using with agent-shadow
 
+seal-shadow works on its own. When a coding agent runs on the same machine,
+though, it can read seal-shadow's key and passphrase just as it can read your
+other files, so the agent belongs in a sandbox (see
+[On its own or with a sandbox](USAGE.md#on-its-own-or-with-a-sandbox)).
+
 [agent-shadow](https://github.com/hdandekar/agent-shadow) runs coding agents in
 an isolated container. The two tools are independent; used together, the
-agent's container only ever holds `shd_...` tokens, while seal-shadow and the
-real secrets stay outside it.
+agent's container only ever holds `shd_...` tokens, while seal-shadow, its key
+and the real secrets stay outside it.
 
 seal-shadow can run in one of two places:
 
@@ -197,6 +141,9 @@ What has been verified with `scripts/check-agent-shadow.sh`:
 | Apple `container` (macOS) | ✅ shared and `--isolated` | not tested |
 | Docker, rootful (Ubuntu 24.04) | ✅ shared and `--isolated` | ✅ shared and `--isolated` |
 | Podman, rootless (Ubuntu 24.04) | ❌ does not work (no host address) | ✅ shared and `--isolated` |
+
+The check covers HTTP APIs; the PostgreSQL and Redis listeners have not yet
+been checked from inside an agent's container.
 
 Not covered: other Linux distributions, rootless Docker, WSL2. Run the check
 on your own machine before relying on a setup (see
@@ -360,6 +307,21 @@ python3 tests/e2e.py
 
 The `test-ssrf-bypass` feature exists only to let the test daemon connect to a
 loopback mock API. Do not enable it for production builds.
+
+The database relays are tested against real PostgreSQL and Redis servers that
+the test starts itself, using the real `psql` and `redis-cli`. It needs
+`initdb`, `pg_ctl`, `psql`, `redis-server`, `redis-cli` and `openssl`, found
+on `PATH` or in the directories named by `PG_BIN` and `REDIS_BIN`, and is
+skipped when they are missing:
+
+```sh
+PG_BIN=/usr/lib/postgresql/16/bin python3 tests/db_e2e.py
+```
+
+`tests/db_drivers.py` connects through seal-shadow with common drivers in
+Java, Go, Node.js, .NET and Python, using the same servers. Each language is
+skipped when its toolchain is missing; the **Database drivers** workflow runs
+all of them.
 
 To publish a release, run the Release workflow from the `main` branch in
 GitHub Actions and enter a version tag such as `v0.1.1`. The workflow creates

@@ -14,13 +14,18 @@ pub async fn serve(
             admin_token,
             allow_remote_ui: false,
             ephemeral_admin_token: false,
+            db: DbConfig::default(),
         },
         Store::ephemeral(),
     )
     .await
 }
 
-pub(super) fn build_ui_state(relay_listen: SocketAddr, store: Store) -> Result<UiState, String> {
+pub(super) fn build_ui_state(
+    relay_listen: SocketAddr,
+    store: Store,
+    db: DbConfig,
+) -> Result<UiState, String> {
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let test_client = reqwest::Client::builder()
@@ -33,6 +38,7 @@ pub(super) fn build_ui_state(relay_listen: SocketAddr, store: Store) -> Result<U
         relay_listen,
         store,
         test_client,
+        db: std::sync::Arc::new(db),
     })
 }
 
@@ -114,8 +120,12 @@ pub(super) fn spawn_relay_signals(relay: std::sync::Arc<RwLock<Option<RelayState
     let _ = relay;
 }
 
-pub async fn serve_proxy_only(relay_listen: SocketAddr, store: Store) -> Result<(), String> {
-    let state = build_ui_state(relay_listen, store)?;
+pub async fn serve_proxy_only(
+    relay_listen: SocketAddr,
+    store: Store,
+    db: DbConfig,
+) -> Result<(), String> {
+    let state = build_ui_state(relay_listen, store, db)?;
     let restored = restore_saved_keypair(&state).await?;
     if !restored {
         return Err(
@@ -127,6 +137,7 @@ pub async fn serve_proxy_only(relay_listen: SocketAddr, store: Store) -> Result<
         .await
         .map_err(|error| error.to_string())?;
     spawn_relay_signals(state.relay.clone());
+    crate::db::start(state.db.clone(), state.relay.clone()).await?;
     println!("seal-shadow proxy listening on http://{relay_listen} (proxy-only mode)");
     axum::serve(relay_listener, build_relay_router(state))
         .await
@@ -147,7 +158,7 @@ pub async fn serve_with_store(config: UiConfig, store: Store) -> Result<(), Stri
         );
     }
 
-    let state = build_ui_state(config.relay_listen, store)?;
+    let state = build_ui_state(config.relay_listen, store, config.db.clone())?;
     let ui_listener = TcpListener::bind(config.listen)
         .await
         .map_err(|error| error.to_string())?;
@@ -157,6 +168,7 @@ pub async fn serve_with_store(config: UiConfig, store: Store) -> Result<(), Stri
 
     let _ = restore_saved_keypair(&state).await;
     spawn_relay_signals(state.relay.clone());
+    crate::db::start(state.db.clone(), state.relay.clone()).await?;
 
     let relay_app = build_relay_router(state.clone());
     tokio::spawn(async move {

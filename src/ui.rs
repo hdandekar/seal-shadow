@@ -6,6 +6,7 @@ use crate::{
         CryptoError, generate_keypair, key_fingerprint, parse_private, parse_public,
         prefix_from_tag, public_from_private, short_token_id, token_hash,
     },
+    db::{DbConfig, DbProtocol, TlsSettings},
     relay::{Lifecycle, RelayState, find_tokens_with_prefix, ingress_error, relay},
     resolve_for_seal,
     store::{
@@ -50,6 +51,7 @@ pub struct UiConfig {
     pub admin_token: String,
     pub allow_remote_ui: bool,
     pub ephemeral_admin_token: bool,
+    pub db: DbConfig,
 }
 
 #[derive(Clone)]
@@ -58,6 +60,7 @@ struct UiState {
     relay_listen: SocketAddr,
     store: Store,
     test_client: reqwest::Client,
+    db: std::sync::Arc<DbConfig>,
 }
 
 async fn index() -> Response {
@@ -122,6 +125,10 @@ async fn overview(State(state): State<UiState>) -> Json<Value> {
     Json(json!({
         "version": env!("CARGO_PKG_VERSION"),
         "relay_listen": state.relay_listen.to_string(),
+        "db_listen": {
+            "postgres": state.db.postgres_listen.map(|a| a.to_string()),
+            "redis": state.db.redis_listen.map(|a| a.to_string()),
+        },
         "token_prefix": prefix_from_tag(&snapshot.token_tag),
         "relay": relay,
         "store": snapshot,
