@@ -61,9 +61,11 @@ async fn handle(
             None => client.get_mut().write_all(NOAUTH).await?,
         }
     };
-    let user = match user_index {
-        Some(i) => String::from_utf8_lossy(&command[i]).into_owned(),
-        None => "default".to_string(),
+    // No user, or an empty one (older redis-cli sends `AUTH "" password` for
+    // `redis://:password@host`), means the default user.
+    let user = match user_index.map(|i| &command[i]) {
+        Some(name) if !name.is_empty() => String::from_utf8_lossy(name).into_owned(),
+        _ => "default".to_string(),
     };
     let presented = Zeroizing::new(String::from_utf8_lossy(&command[password_index]).into_owned());
     let log = SessionLog {
@@ -94,7 +96,11 @@ async fn handle(
         return refusal(client.get_mut(), Some(&state), Some(&accepted), why).await;
     }
 
-    // The same command, with the real password in place of the token.
+    // The same command, with the real password in place of the token (and
+    // the user named, since Redis itself refuses an empty user name).
+    if let Some(i) = user_index {
+        command[i] = user.as_bytes().to_vec();
+    }
     command[password_index] = accepted.envelope.secret().as_bytes().to_vec();
     let encoded = Zeroizing::new(encode_command(&command));
     zeroize::Zeroize::zeroize(&mut command[password_index]);
