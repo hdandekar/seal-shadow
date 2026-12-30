@@ -1,6 +1,6 @@
 [package]
 name = "seal-shadow"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
@@ -28,6 +28,9 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 rusqlite = { version = "0.44", features = ["bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 futures-util = "0.3"
+postgres-protocol = "0.6"
+rustls-platform-verifier = "0.7"
+tokio-rustls = { version = "0.26", default-features = false }
 
 [profile.release]
 opt-level = "z"

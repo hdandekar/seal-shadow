@@ -46,6 +46,7 @@ async fn multi_header_grant_create_rotate_and_revoke_with_custom_prefix() {
         relay_listen: "127.0.0.1:8081".parse().unwrap(),
         store: store.clone(),
         test_client: reqwest::Client::new(),
+        db: std::sync::Arc::new(DbConfig::default()),
     };
 
     let Json(created) = create_grant(

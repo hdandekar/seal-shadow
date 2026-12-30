@@ -1,4 +1,5 @@
 pub mod crypto;
+pub mod db;
 pub mod relay;
 pub mod store;
 pub mod ui;

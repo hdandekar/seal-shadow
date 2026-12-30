@@ -1,0 +1,52 @@
+name: Database drivers
+
+# Connects through seal-shadow with common PostgreSQL and Redis drivers in
+# Java, Go, Node.js, .NET and Python (tests/db_drivers.py). Runs on pull
+# requests that touch the database relays or these checks, and on demand.
+on:
+  pull_request:
+    paths:
+      - "src/db/**"
+      - "tests/db_e2e.py"
+      - "tests/db_drivers.py"
+      - "tests/db_drivers/**"
+      - ".github/workflows/db-drivers.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drivers:
+    name: Drivers
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tests/db_drivers/go/go.mod
+          cache-dependency-path: tests/db_drivers/go/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - name: Install PostgreSQL and Redis
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql redis-server
+          echo "PG_BIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)" >> "$GITHUB_ENV"
+      - run: python3 tests/db_drivers.py
+        env:
+          SEAL_SHADOW_REQUIRE_DB_TESTS: "1"
+          SEAL_SHADOW_REQUIRE_DRIVERS: "1"
+          DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+          DOTNET_NOLOGO: "1"

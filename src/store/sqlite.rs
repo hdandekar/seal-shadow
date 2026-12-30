@@ -27,6 +27,13 @@ pub fn resolve_data_dir(explicit: Option<PathBuf>, ephemeral: bool) -> Option<Pa
             return Some(PathBuf::from(trimmed).join(".local/share/seal-shadow"));
         }
     }
+    // Windows does not normally set HOME.
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        let trimmed = local.trim();
+        if !trimmed.is_empty() {
+            return Some(PathBuf::from(trimmed).join("seal-shadow"));
+        }
+    }
     None
 }
 

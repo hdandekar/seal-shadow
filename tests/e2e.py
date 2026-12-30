@@ -20,6 +20,16 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def debug_binary():
+    """The debug build of seal-shadow, wherever Cargo puts its build output
+    (CARGO_TARGET_DIR or a Cargo config can move it out of target/)."""
+    metadata = subprocess.run(
+        ["cargo", "metadata", "--format-version", "1", "--no-deps"],
+        cwd=ROOT, check=True, capture_output=True, text=True,
+    )
+    return Path(json.loads(metadata.stdout)["target_directory"]) / "debug" / "seal-shadow"
 TOKEN_PREFIX = "shd_v1_"
 
 
@@ -137,13 +147,13 @@ class SealShadowE2E(unittest.TestCase):
             cwd=ROOT,
             check=True,
         )
-        shutil.copy2(ROOT / "target/debug/seal-shadow", cls.production_binary)
+        shutil.copy2(debug_binary(), cls.production_binary)
         subprocess.run(
             ["cargo", "build", "--quiet", "--features", "test-ssrf-bypass"],
             cwd=ROOT,
             check=True,
         )
-        cls.binary = ROOT / "target/debug/seal-shadow"
+        cls.binary = debug_binary()
 
         cls.upstream = ThreadingHTTPServer(("127.0.0.1", 0), MockUpstreamHandler)
         cls.upstream_thread = threading.Thread(

@@ -1,0 +1,9 @@
+{
+  "name": "seal-shadow-db-driver-check",
+  "private": true,
+  "description": "Connects through seal-shadow with node-postgres and ioredis",
+  "dependencies": {
+    "ioredis": "6.2.0",
+    "pg": "8.23.1"
+  }
+}

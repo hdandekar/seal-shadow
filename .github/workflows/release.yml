@@ -31,6 +31,16 @@ jobs:
       - run: cargo test --locked
       # Behaviour tests run the real binary against a loopback mock upstream.
       - run: python3 tests/e2e.py
+      # Database relay tests run against real PostgreSQL and Redis servers that
+      # the test starts itself, with the real psql and redis-cli clients.
+      - name: Install PostgreSQL and Redis
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql redis-server
+          echo "PG_BIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)" >> "$GITHUB_ENV"
+      - run: python3 tests/db_e2e.py
+        env:
+          SEAL_SHADOW_REQUIRE_DB_TESTS: "1"
       # Known vulnerabilities in dependencies (RustSec advisory database).
       # Built from crates.io rather than installed by a third-party action.
       - run: cargo install --locked cargo-audit
@@ -87,7 +97,7 @@ jobs:
 
           mkdir -p dist/package
           cp "target/${TARGET}/release/${BINARY}" dist/package/
-          cp README.md LICENSE dist/package/
+          cp README.md USAGE.md LICENSE dist/package/
 
           tar -C dist/package -czf "dist/${ARCHIVE}" .
 
